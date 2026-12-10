@@ -1,0 +1,566 @@
+@import "tailwindcss";
+/* Inter 3.19, the version the Figma file renders with (its digits are wider than Inter 4). */
+@import "@fontsource/inter/400.css";
+@import "@fontsource/inter/500.css";
+@import "@fontsource/inter/600.css";
+/* The Oppizi design tokens, copied as-is from the Oppizi Component Library mirror. */
+@import "./oppizi-tokens.css";
+
+@custom-variant dark (&:is([data-theme="dark"] *));
+
+
+/*
+ * Tailwind names bound to the Oppizi semantic tokens (layer 3), so every utility
+ * follows light and dark mode through [data-theme].
+ */
+@theme inline {
+  --font-sans: var(--ds-font-sans);
+
+  --color-background: var(--ds-surface-background);
+  --color-foreground: var(--ds-surface-foreground);
+  --color-card: var(--ds-surface-card);
+  --color-card-foreground: var(--ds-surface-card-foreground);
+  --color-popover: var(--ds-surface-popover);
+  --color-popover-foreground: var(--ds-surface-popover-foreground);
+  --color-canvas: var(--ds-surface-canvas);
+
+  --color-primary: var(--ds-action-primary);
+  --color-primary-foreground: var(--ds-action-primary-foreground);
+  --color-secondary: var(--ds-action-secondary);
+  --color-secondary-foreground: var(--ds-action-secondary-foreground);
+  --color-destructive: var(--ds-action-destructive);
+  --color-destructive-border: var(--ds-action-destructive-border);
+  --color-destructive-subtle: var(--ds-action-destructive-subtle);
+  --color-destructive-10: var(--ds-alpha-destructive-10);
+  --color-destructive-20: var(--ds-alpha-destructive-20);
+
+  --color-muted: var(--ds-neutral-muted);
+  --color-muted-foreground: var(--ds-neutral-muted-foreground);
+  --color-subtle: var(--ds-neutral-subtle);
+  --color-adaptive-20: var(--ds-alpha-adaptive-20);
+  --color-accent: var(--ds-neutral-accent);
+  --color-accent-foreground: var(--ds-neutral-accent-foreground);
+
+  --color-border: var(--ds-interaction-border);
+  --color-input: var(--ds-interaction-input);
+  --color-ring: var(--ds-interaction-ring);
+  --color-outline-bg: var(--ds-interaction-outline-background);
+
+  --color-brand-subtle: var(--ds-brand-subtle);
+  --color-brand-subtle-foreground: var(--ds-brand-subtle-foreground);
+  --color-brand-border: var(--ds-brand-border);
+
+  --color-brand-solid: var(--ds-brand-solid);
+  --color-brand-solid-foreground: var(--ds-brand-solid-foreground);
+
+  --color-success-solid: var(--ds-status-success-solid);
+  --color-success-subtle: var(--ds-status-success-subtle);
+  --color-success-border: var(--ds-status-success-border);
+  --color-warning-border: var(--ds-status-warning-border);
+  --color-warning-solid: var(--ds-status-warning-solid);
+  --color-warning-subtle: var(--ds-status-warning-subtle);
+
+  --color-white-10: var(--ds-alpha-white-10);
+
+  --radius-xs: var(--ds-radius-xs);
+  --radius-sm: var(--ds-radius-sm);
+  --radius-md: var(--ds-radius-md);
+  --radius-lg: var(--ds-radius-lg);
+  --radius-xl: var(--ds-radius-xl);
+
+  --shadow-xs: var(--ds-shadow-xs);
+  --shadow-sm: var(--ds-shadow-sm);
+  --shadow-md: var(--ds-shadow-md);
+  --shadow-lg: var(--ds-shadow-lg);
+  --shadow-toast: var(--ds-shadow-toast);
+
+  --ease-enter: var(--motion-ease-enter);
+  --ease-exit: var(--motion-ease-exit);
+  --default-transition-duration: var(--motion-fast);
+}
+
+/* ---------------------------------------------------------------------------
+   The motion scale. Everything that moves takes its time and its curve from here.
+
+   Four durations, by what the motion is for:
+     fast    150ms  a control answers: hover, focus, press, a colour or a shadow changing.
+     base    200ms  something small moves, or something leaves: the tab's face, the radio's dot,
+                    a menu or a dialog, a row or the start screen going away.
+     slow    350ms  something arrives, or the layout changes: a message, a row, a page fading in,
+                    a card folding, rows sliding to their place, a panel opening.
+     slower  700ms  the one showpiece and a number changing: the step card coming into focus,
+                    a figure counting to its new value.
+
+   Three curves:
+     standard  Tailwind's default, for a control changing state (fast).
+     enter     quick off the mark, then it settles: what arrives or moves.
+     exit      it gathers speed and is gone: what leaves.
+
+   Off the scale on purpose, each for a stated reason, and nothing else:
+     - what loops while Atlas works (spinner, shimmer, glow, "Thinking..."): not transitions;
+     - words being written: 45ms a word in the conversation, 120ms in the plan, whose fade (0.9s)
+       is set by that cadence;
+     - the first count of a figure (1.5s) and the plan's highlight (3.2s): made to be read;
+     - the matching grid: it draws data, and its times follow the build.
+   --------------------------------------------------------------------------- */
+:root {
+  --motion-fast: 150ms;
+  --motion-base: 200ms;
+  --motion-slow: 350ms;
+  --motion-slower: 700ms;
+  --motion-ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+}
+@utility duration-fast {
+  --tw-duration: var(--motion-fast);
+  transition-duration: var(--motion-fast);
+}
+@utility duration-base {
+  --tw-duration: var(--motion-base);
+  transition-duration: var(--motion-base);
+}
+@utility duration-slow {
+  --tw-duration: var(--motion-slow);
+  transition-duration: var(--motion-slow);
+}
+
+@layer base {
+  * {
+    border-color: var(--ds-interaction-border);
+  }
+
+  html {
+    font-family: var(--font-sans);
+    color-scheme: light;
+  }
+
+  html[data-theme="dark"] {
+    color-scheme: dark;
+  }
+
+  body {
+    margin: 0;
+    background: var(--ds-surface-canvas);
+    color: var(--ds-surface-foreground);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: default;
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--ds-action-primary) 22%, transparent);
+  }
+}
+
+@layer components {
+  /* Focus ring from the library (focus/default): a 3px ring at 50% of interaction/ring. */
+  .focus-ring {
+    outline: none;
+  }
+
+  .focus-ring:focus-visible {
+    outline: 3px solid var(--ds-alpha-ring-50);
+    outline-offset: 0;
+  }
+
+  /* Scroll areas that should not show a native scrollbar (the kanban canvas). */
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Thin, quiet scrollbar for the page and the dialog body. */
+  .quiet-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: var(--ds-alpha-adaptive-20) transparent;
+  }
+
+  /*
+   * The Oppizi AI ring, the same as on the Route suggestions button of the EDDM waves prototype:
+   * a pink-to-indigo arc that circles an element. It goes on a layer just behind the element,
+   * 1px larger on every side. In the components layer so utilities (opacity, blur) can adjust it.
+   */
+  .ai-glow {
+    background: conic-gradient(
+      from var(--glow-angle),
+      transparent 0%,
+      var(--ai-from) 15%,
+      var(--ai-to) 32%,
+      transparent 50%
+    );
+    animation: glow-spin var(--glow-speed, 2.4s) linear infinite;
+  }
+}
+
+/* Oppizi AI look, as on the eddm.com hero: brand pink to AI indigo. */
+:root {
+  --ai-from: #ef2b55;
+  --ai-to: #4f39f6;
+}
+
+/* Registered as an angle so the gradient's start can be animated. */
+@property --glow-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes glow-spin {
+  to {
+    --glow-angle: 360deg;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-glow {
+    animation: none;
+  }
+}
+
+@keyframes fade-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.fade-rise {
+  animation: fade-rise var(--motion-slow) var(--motion-ease-enter) both;
+}
+
+
+/* A word of Atlas's answer as it is written. */
+@keyframes word-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.word-in {
+  animation: word-in var(--motion-slow) var(--motion-ease-enter) both;
+}
+
+/* "Thinking...": a slow blink. */
+@keyframes think-blink {
+  0%,
+  100% {
+    opacity: 0.4;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.think-blink {
+  animation: think-blink 1.2s ease-in-out infinite;
+}
+
+/* ---------------------------------------------------------------------------
+   The Atlas mark on the start screen: the Oppizi bird on a tile, as in JP's
+   prototype (the Search start of Sales AI). Not a library component; its
+   colours are the library's brand and primary tokens.
+   --------------------------------------------------------------------------- */
+.atlas-mark {
+  position: relative;
+  width: 58px;
+  height: 58px;
+  margin: 0 auto;
+}
+
+.atlas-mark .tile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 18px;
+  border: 1px solid var(--ds-interaction-border);
+  background: var(--ds-surface-card);
+  box-shadow:
+    0 1px 2px color-mix(in srgb, var(--ai-to) 8%, transparent),
+    -6px 10px 26px -12px color-mix(in srgb, var(--ai-from) 45%, transparent),
+    6px 10px 26px -12px color-mix(in srgb, var(--ai-to) 45%, transparent);
+}
+
+/*
+ * The Oppizi AI ring around the tile, as on the AI buttons: the arc and a soft halo behind it.
+ * The mark is simply there when the page opens; the gradient is its only movement.
+ */
+.atlas-mark .ai-ring {
+  position: absolute;
+  inset: 0;
+}
+
+.atlas-mark .ai-ring .ai-glow {
+  position: absolute;
+  inset: -1px;
+  border-radius: 19px;
+  --glow-speed: 3.5s;
+}
+
+.atlas-mark .ai-ring .halo {
+  opacity: 0.6;
+  filter: blur(6px);
+}
+
+.atlas-mark .glow {
+  position: absolute;
+  inset: -35%;
+  z-index: -1;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--ai-from) 18%, transparent),
+    color-mix(in srgb, var(--ai-to) 10%, transparent) 45%,
+    transparent 72%
+  );
+  animation: mark-breathe 4.8s ease-in-out infinite;
+}
+
+.atlas-mark svg {
+  position: relative;
+  z-index: 2;
+  overflow: visible;
+}
+
+.atlas-mark .wing {
+  fill: var(--ds-action-primary);
+}
+
+.atlas-mark .leaf {
+  fill: color-mix(in srgb, var(--ds-action-primary), black 12%);
+}
+
+@keyframes mark-breathe {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   The swatches beside the three answers of the matching. Not a library component;
+   built from the library's tokens.
+   --------------------------------------------------------------------------- */
+.match-key {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  flex-shrink: 0;
+  border-radius: var(--ds-radius-xs);
+}
+
+.match-key.h {
+  background: var(--ds-action-primary);
+}
+
+.match-key.o {
+  background: var(--ds-brand-border);
+}
+
+.match-key.x {
+  box-shadow: inset 0 0 0 1px var(--ds-neutral-muted-foreground);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fade-rise,
+  .think-blink,
+  .atlas-mark * {
+    animation: none !important;
+  }
+}
+
+/*
+ * The plan: the rows the last answer filled are shaded in grey, one after the other, and their value
+ * is written word by word, as Atlas's answers are. The shade arrives a tone darker, settles to a lighter one
+ * and then fades away completely: it points at what changed, and does not stay as a state of the row.
+ * Neutral tones only: a brand or red shade here could be read as an error.
+ */
+.plan-row {
+  position: relative;
+  isolation: isolate;
+  --plan-peak: var(--ds-interaction-border);
+  --plan-rest: var(--ds-neutral-accent);
+}
+/* On the dark canvas the accent tone is far too bright: the same two steps above the canvas, as in light. */
+[data-theme="dark"] .plan-row {
+  --plan-peak: var(--ds-neutral-muted);
+  --plan-rest: var(--ds-tw-slate-900);
+}
+.plan-row.is-fresh::before {
+  content: "";
+  position: absolute;
+  inset: 1px -8px;
+  z-index: -1;
+  border-radius: 8px;
+  background: var(--plan-rest);
+  animation: plan-flash 3.2s ease-out var(--plan-delay, 0ms) both;
+  pointer-events: none;
+}
+/*
+ * A word here arrives every 120ms, not every 45ms as in the conversation, so its fade is longer by
+ * the same measure: several words are always fading at once and the value comes in as one line.
+ */
+.plan-row .word-in {
+  animation-duration: 0.9s;
+}
+@keyframes plan-flash {
+  0% { opacity: 0; background: var(--plan-peak); }
+  12% { opacity: 1; background: var(--plan-peak); }
+  50% { opacity: 1; background: var(--plan-peak); }
+  75% { opacity: 1; background: var(--plan-rest); }
+  100% { opacity: 0; background: var(--plan-rest); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .plan-row .word-in {
+    animation: none;
+  }
+  /* Nothing moves: the row is not shaded at all, since a shade that never leaves would read as a state. */
+  .plan-row.is-fresh::before {
+    display: none;
+  }
+}
+
+/*
+ * The audience page while Atlas prepares it. There is no placeholder: the page assembles itself.
+ * Each part comes into focus from a blur as it arrives (after Magic UI's Blur Fade: 6 to 8px of
+ * blur, a few pixels of travel, a soft ease-out), the rows of the table come one at a time, and
+ * the title has a light passing over it, as the "thinking" text of AI products does.
+ */
+.blur-in {
+  animation: blur-in var(--motion-slower) var(--motion-ease-enter) both;
+}
+@keyframes blur-in {
+  from {
+    opacity: 0;
+    filter: blur(8px);
+    transform: translateY(8px);
+  }
+}
+.row-fade,
+.fade-in {
+  animation: row-fade var(--motion-slow) var(--motion-ease-enter) both;
+}
+/*
+ * From the start screen to the conversation. Sent, the first message leaves the start screen in a
+ * fifth of a second: it fades and lifts a little, and the conversation then fades in.
+ */
+.start-leave {
+  animation: start-out var(--motion-base) var(--motion-ease-exit) both;
+}
+@keyframes start-out {
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .start-leave {
+    animation: none;
+  }
+}
+/*
+ * The card that asked for the go, once answered: it folds to nothing and fades, and the thread
+ * closes over it. The 24px it takes back at the end is the gap the thread kept above it.
+ */
+.card-out {
+  display: grid;
+  flex-shrink: 0;
+  overflow: hidden;
+  pointer-events: none;
+  animation: card-out var(--motion-slow) var(--motion-ease-enter) both;
+}
+.card-out > * {
+  min-height: 0;
+  overflow: hidden;
+}
+.card-out .fade-rise {
+  animation: none;
+}
+@keyframes card-out {
+  from {
+    grid-template-rows: 1fr;
+    opacity: 1;
+    margin-top: 0;
+  }
+  to {
+    grid-template-rows: 0fr;
+    opacity: 0;
+    margin-top: -1.5rem;
+  }
+}
+/* A person who leaves the audience: gone in a fifth of a second, before the rows under close the gap. */
+.row-out > td {
+  animation: row-out var(--motion-base) var(--motion-ease-exit) both;
+}
+@keyframes row-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes row-fade {
+  from {
+    opacity: 0;
+  }
+}
+/* No blur here: the blur is kept for the step card, the one place where content is replaced in place. */
+.row-in > td {
+  animation: row-in var(--motion-slow) var(--motion-ease-enter) both;
+}
+@keyframes row-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.text-shimmer {
+  --shimmer-rest: var(--ds-neutral-muted-foreground);
+  --shimmer-peak: color-mix(in srgb, var(--ds-neutral-muted-foreground) 35%, transparent);
+  color: transparent;
+  background: linear-gradient(100deg, var(--shimmer-rest) 30%, var(--shimmer-peak) 50%, var(--shimmer-rest) 70%) 100% 0 / 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: text-shimmer 2.4s linear infinite;
+}
+@keyframes text-shimmer {
+  to {
+    background-position: 0% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .blur-in,
+  .row-fade,
+  .fade-in,
+  .row-out > td,
+  .row-in > td {
+    animation: none;
+  }
+
+  .text-shimmer {
+    animation: none;
+    color: var(--ds-neutral-muted-foreground);
+    background: none;
+  }
+}

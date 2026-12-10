@@ -1,0 +1,431 @@
+import { IconArrowLeft, IconCheck, IconChevronDown, IconSend, IconSearch, IconSparkles2, IconX } from "@tabler/icons-react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
+
+import { Composer, Thread } from "@/components/atlas/chat"
+import { Num, still } from "@/components/atlas/num"
+import { Badge } from "@/components/ui/badge"
+import { Button, LinkButton } from "@/components/ui/button"
+import { Card } from "@/components/ui/card"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Input } from "@/components/ui/input"
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu"
+import { RadioCard } from "@/components/ui/radio-card"
+import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table"
+import { Tabs } from "@/components/ui/tabs"
+import { Tooltip } from "@/components/ui/tooltip"
+import { EASE_ENTER, MOTION } from "@/lib/motion"
+import { counts, letters, listOf, num, type Audience, type Dest, type Level, type Msg, type Person } from "@/lib/atlas"
+import { cn } from "@/lib/utils"
+
+/** Where a person's letter goes. "l": at the office, but the audience mails homes only. */
+export function DestBadge({ d }: { d: Dest | "l" }) {
+  if (d === "h") return <Badge variant="success">Home</Badge>
+  if (d === "o") return <Badge variant="outline">Office</Badge>
+  return <span className="text-muted-foreground text-xs font-medium">{d === "l" ? "Left out" : "No letter"}</span>
+}
+
+/** How long a person who left the audience takes to fade from the table. */
+const OUT_MS = MOTION.base
+const NONE: ReadonlySet<string> = new Set()
+
+/**
+ * The rows of the table across a change to who is in the audience (asked of Atlas, removed by
+ * hand, undone). Who left fades out where they were; then the rows that stay slide to their new
+ * place and who is new fades in. Searching, a tab or "Show more" change the rows at once: `sig`
+ * says who is in the audience, and only its change is played.
+ */
+function useEdit(rows: Person[], sig: string, box: React.RefObject<HTMLElement | null>) {
+  const [leave, setLeave] = useState<{ rows: Person[]; gone: Set<string> } | null>(null)
+  const [fresh, setFresh] = useState(NONE)
+  const last = useRef({ rows, sig })
+  const tops = useRef(new Map<string, number>())
+  const slide = useRef(false)
+  const timers = useRef<number[]>([])
+  const shown = leave ? leave.rows : rows
+
+  useEffect(() => () => timers.current.forEach(clearTimeout), [])
+  // Before the browser paints: the rows as they were are put back for the time it takes to fade.
+  useLayoutEffect(() => {
+    const was = last.current
+    last.current = { rows, sig }
+    if (was.sig !== sig && !still()) {
+      const now = new Set(rows.map((p) => p.n))
+      const before = new Set(was.rows.map((p) => p.n))
+      const gone = new Set(was.rows.filter((p) => !now.has(p.n)).map((p) => p.n))
+      setFresh(new Set(rows.filter((p) => !before.has(p.n)).map((p) => p.n)))
+      timers.current.push(window.setTimeout(() => setFresh(NONE), OUT_MS + 900))
+      if (gone.size) {
+        setLeave({ rows: was.rows, gone })
+        timers.current.push(
+          window.setTimeout(() => {
+            slide.current = true
+            setLeave(null)
+          }, OUT_MS)
+        )
+        return
+      }
+      slide.current = true
+    }
+    const els = box.current?.querySelectorAll<HTMLElement>("tbody tr") ?? []
+    const next = new Map<string, number>()
+    shown.forEach((p, i) => els[i] && next.set(p.n, els[i].offsetTop))
+    if (slide.current && !leave) {
+      slide.current = false
+      // Each row that stays starts from where it was and slides to where it is now.
+      shown.forEach((p, i) => {
+        const a = tops.current.get(p.n)
+        const b = next.get(p.n)
+        if (a === undefined || b === undefined || a === b) return
+        for (const td of Array.from(els[i].children))
+          td.animate([{ transform: "translateY(" + (a - b) + "px)" }, { transform: "none" }], {
+            duration: MOTION.slow,
+            easing: EASE_ENTER,
+          })
+      })
+    }
+    tops.current = next
+  })
+
+  const motion = (name: string) => (leave ? (leave.gone.has(name) ? "row-out" : undefined) : fresh.has(name) ? "row-in" : undefined)
+  return { rows: shown, motion }
+}
+
+/** How long Atlas takes to slide in beside the audience, and out again. */
+const PANEL_MS = MOTION.slow
+
+/** True while `on`, and for `ms` after: what is closing stays on the page until it has slid away. */
+function useLinger(on: boolean, ms: number) {
+  const [kept, setKept] = useState(on)
+  useEffect(() => {
+    if (on) return setKept(true)
+    const id = window.setTimeout(() => setKept(false), ms)
+    return () => clearTimeout(id)
+  }, [on, ms])
+  return on || kept
+}
+
+/**
+ * A figure in its card: what it counts on top, the number under it, large. The usual big-number
+ * card. When the figure changes it counts to its new value; the card itself stays as it is.
+ */
+function Stat({ value, suffix, label }: { value: number; suffix?: string; label: string }) {
+  return (
+    <Card className="min-w-0 gap-1">
+      <span className="text-muted-foreground truncate text-sm">{label}</span>
+      <span className="text-2xl leading-8 font-semibold tracking-tight tabular-nums">
+        <Num value={value} suffix={suffix} />
+      </span>
+    </Card>
+  )
+}
+
+/**
+ * The audience, in Audiences: its name, where the letters go, the people, and Atlas beside
+ * them to change it by chat. Atlas is on the left, as in the conversation that built it.
+ */
+export function AudiencePage({
+  a,
+  history,
+  onAct,
+  onName,
+  onSearch,
+  onComp,
+  onAttach,
+}: {
+  a: Audience
+  /** The conversation this audience was built in, shown above what is said about it since. */
+  history?: Msg[]
+  onAct: (action: string) => void
+  onName: (value: string) => void
+  onSearch: (value: string) => void
+  onComp: (value: string) => void
+  onAttach: (name: string) => void
+}) {
+  const k = counts(a)
+  const list = listOf(a)
+  const shown = Math.min(a.show, list.length)
+  const picks = Object.keys(a.pick).filter((n) => a.pick[n])
+  const filtered = !!a.q || a.lvl !== "all"
+  // The filter is by what is known for every person, whatever was searched: where the letter goes.
+  // Each tab carries its count, so the split between home and office is said once, here.
+  // With homes only, the people matched at their office are left out: their tab says so, as their
+  // rows do. The counts move to their new value when the audience changes.
+  const places: { value: Level; label: string; count: React.ReactNode }[] = [
+    { value: "all", label: "All", count: <Num value={k.n} /> },
+    { value: "h", label: "Home", count: <Num value={k.home} /> },
+    { value: "o", label: a.mode === "home" ? "Left out" : "Office", count: <Num value={k.off} /> },
+    { value: "x", label: "No letter", count: <Num value={k.out} /> },
+  ]
+  // Opened as the build ends, the page fades in, once and whole: its numbers were just counted on
+  // the card that led here, so nothing is counted or dealt out again. Opened later, it is simply there.
+  const [intro] = useState(a.boot)
+  const column = useRef<HTMLDivElement>(null)
+  const panel = useLinger(a.chat, PANEL_MS)
+  const edit = useEdit(list.slice(0, shown), a.view + "/" + a.comm + "/" + Object.keys(a.rm).length, column)
+
+  return (
+    <div className="flex min-h-0 min-w-0 flex-1 max-[760px]:flex-col max-[760px]:overflow-y-auto">
+      <div
+        ref={column}
+        className={cn(
+          "quiet-scrollbar flex min-w-0 flex-1 flex-col gap-5 overflow-x-hidden overflow-y-auto p-8 max-[760px]:overflow-visible max-[760px]:p-4",
+          intro && "fade-in"
+        )}
+      >
+        {/*
+          Back to the page this one was opened from: a muted link with a left arrow, flush with the
+          name's left edge and 8px above it.
+        */}
+        <div className="-mb-3 flex shrink-0">
+          <button
+            type="button"
+            onClick={() => onAct("page:audiences")}
+            className="focus-ring text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 rounded-xs text-sm transition-colors [&_svg]:size-4"
+          >
+            <IconArrowLeft />
+            Back to audiences
+          </button>
+        </div>
+
+        {/* The name on the left, what can be done with the audience on the right, on the name's line. */}
+        <div className="flex shrink-0 flex-col gap-1">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+          <div className="flex min-w-[300px] flex-1 flex-col max-sm:min-w-0">
+            <input
+              data-field="name"
+              aria-label="Audience name"
+              aria-invalid={a.err || undefined}
+              value={a.name}
+              placeholder="Name this audience"
+              onChange={(event) => onName(event.target.value)}
+              className={cn(
+                "-ml-2 w-full truncate rounded-md border border-transparent bg-transparent px-[7px] py-0.5 text-2xl leading-8 font-semibold outline-none",
+                "placeholder:text-muted-foreground hover:border-input transition-[border-color,box-shadow,background-color] duration-fast",
+                "focus:bg-outline-bg focus:border-ring focus:shadow-[var(--ds-focus-default)]",
+                "aria-invalid:border-destructive"
+              )}
+            />
+          </div>
+          {/*
+            The audience is saved as soon as it is built, so the page says so in a plain line; after a
+            change that line's place is taken by an Outline "Save". The next step, a campaign, is a
+            button of its own, always the primary one, and keeps its place.
+          */}
+          <div className="flex shrink-0 items-center gap-2">
+            {/*
+              Button Group from the library, Outline: the save state and, after one separator, a menu.
+              Saved, the first half is a status and does nothing; after a change it is "Save changes".
+              Atlas is not beside the audience when the page opens, so the people have the whole
+              width: the menu opens it to change the audience by chat, and closes it again.
+            */}
+            <div className="flex items-center">
+              {a.saved ? (
+                <span
+                  role="status"
+                  className="bg-outline-bg text-foreground inset-ring-border inline-flex h-9 items-center gap-1.5 rounded-l-md px-4 text-sm font-medium whitespace-nowrap shadow-xs inset-ring"
+                >
+                  <IconCheck className="text-success-solid size-4" />
+                  Audience saved
+                </span>
+              ) : (
+                <Button variant="outline" className="rounded-r-none" onClick={() => onAct("save")}>
+                  Save changes
+                </Button>
+              )}
+              <Menu>
+                <MenuTrigger
+                  render={<Button variant="outline" className="-ml-px w-9 rounded-l-none px-0" aria-label="More audience options" />}
+                >
+                  <IconChevronDown />
+                </MenuTrigger>
+                <MenuContent align="end" className="w-72">
+                  <MenuItem className="items-start gap-3" onClick={() => onAct("chat")}>
+                    <span className="text-muted-foreground mt-0.5 flex">
+                      <IconSparkles2 />
+                    </span>
+                    <span className="flex flex-col">
+                      <span className="font-medium">{a.chat ? "Close Atlas" : "Edit audience with Atlas"}</span>
+                      <span className="text-muted-foreground text-xs">
+                        {a.chat ? "Give the audience the whole width again" : "Describe the change and Atlas makes it"}
+                      </span>
+                    </span>
+                  </MenuItem>
+                </MenuContent>
+              </Menu>
+            </div>
+            <Tooltip
+              side="bottom"
+              content={a.saved ? "Use this audience in a new campaign" : "Save changes and use this audience in a new campaign"}
+            >
+              <Button onClick={() => onAct("camp")}>
+                <IconSend />
+                Create campaign
+              </Button>
+            </Tooltip>
+          </div>
+        </div>
+        {/* Where it comes from and what it cost. The counts are in the cards, once. */}
+        <p className="text-muted-foreground text-sm">Built with Atlas B2B for {num(a.tok)} tokens</p>
+        </div>
+
+        {/* Four figures, each said once on the page. They are still when the page opens and move when the audience changes. */}
+        <div className="grid shrink-0 grid-cols-4 gap-3 max-sm:grid-cols-2">
+          <Stat value={k.n} label="People" />
+          <Stat value={50} label="Companies" />
+          <Stat value={Math.round((100 * k.home) / k.n)} suffix="%" label="Home match rate" />
+          {/* The one figure the choice under it changes. */}
+          <Stat value={letters(a)} label="Letters to send" />
+        </div>
+
+        <div
+          className="flex shrink-0 gap-3 max-sm:flex-col"
+          role="radiogroup"
+          aria-label="Where letters go"
+        >
+          <RadioCard
+            checked={a.mode === "both"}
+            onSelect={() => onAct("mode:both")}
+            title="Home, otherwise office"
+            description="Unmatched people get it at work"
+          />
+          <RadioCard
+            checked={a.mode === "home"}
+            onSelect={() => onAct("mode:home")}
+            title="Home only"
+            description="Unmatched people get no letter"
+          />
+        </div>
+
+        {picks.length ? (
+          <div className="flex min-h-9 flex-wrap items-center gap-2">
+            <span className="mr-1 text-sm font-medium">{picks.length} selected</span>
+            <Button variant="outline" size="sm" onClick={() => onAct("drop")}>
+              Remove from the audience
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => onAct("unpick")}>
+              Clear
+            </Button>
+          </div>
+        ) : (
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <Input
+              type="search"
+              aria-label="Search this audience"
+              placeholder="Search people or companies"
+              value={a.q}
+              onChange={(event) => onSearch(event.target.value)}
+              leading={<IconSearch />}
+              className="w-[260px] max-sm:w-full"
+            />
+            <div className="ml-auto max-sm:ml-0">
+              <Tabs aria-label="Where the letter goes" value={a.lvl} onValueChange={(value) => onAct("lvl:" + value)} options={places} />
+            </div>
+          </div>
+        )}
+
+        {/* Beside the chat the page can be narrow: the table keeps its width and scrolls sideways. */}
+        <Table className="quiet-scrollbar [&>table]:min-w-[640px]">
+          <THead>
+            <TR>
+              <TH className="w-10 pr-0" />
+              <TH>Name</TH>
+              <TH>Title</TH>
+              <TH>Company</TH>
+              <TH className="w-px whitespace-nowrap">Letter goes to</TH>
+            </TR>
+          </THead>
+          <TBody>
+            {edit.rows.map((p) => {
+              const on = !!a.pick[p.n]
+              return (
+                <TR key={p.n} selected={on} className={edit.motion(p.n)}>
+                  <TD className="w-10 pr-0">
+                    <Checkbox checked={on} onCheckedChange={() => onAct("pick:" + p.n)} aria-label={"Select " + p.n} />
+                  </TD>
+                  <TD className="text-foreground font-medium whitespace-nowrap">{p.n}</TD>
+                  <TD>{p.t}</TD>
+                  {/* One column for the company: its location is the second line, so the table keeps room for the rest. */}
+                  <TD>
+                    <span className="block whitespace-nowrap">{p.c}</span>
+                    <span className="text-muted-foreground block text-xs">{p.l}</span>
+                  </TD>
+                  <TD>
+                    <DestBadge d={a.mode === "home" && p.d === "o" ? "l" : p.d} />
+                  </TD>
+                </TR>
+              )
+            })}
+            {!shown && (
+              <TR>
+                <TD colSpan={5}>Nobody here.</TD>
+              </TR>
+            )}
+          </TBody>
+        </Table>
+
+        {/* Under the table: how many rows are shown on the left, the button for more on the right. */}
+        <div className="flex min-h-8 shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <p className="text-muted-foreground text-sm tabular-nums">
+            Showing {shown} of <Num value={filtered ? list.length : k.n} />
+            {a.undo && (
+              <>
+                {" · "}
+                <LinkButton onClick={() => onAct("undo")}>Undo the last change</LinkButton>
+              </>
+            )}
+          </p>
+          {shown < list.length && (
+            <Button variant="outline" size="sm" onClick={() => onAct("more")}>
+              Show more
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* Atlas stays on the left, where the conversation was while the audience was built, and
+          the thread goes on from it: what is made is always on the right. */}
+      {/*
+        Opened or closed, the panel does not jump: its place grows from nothing to 440px in 0.35s, the
+        panel slides in from the left edge with it, and the audience gives way at the same pace.
+      */}
+      <div
+        className="order-first flex min-h-0 shrink-0 justify-end overflow-hidden transition-[width] duration-slow ease-enter motion-reduce:transition-none max-[1000px]:hidden"
+        style={{ width: a.chat ? 440 : 0 }}
+      >
+      {panel && (
+      <aside className="bg-background flex min-h-0 w-[440px] shrink-0 flex-col border-r" inert={!a.chat}>
+        {/* The chat's own header: what this panel is, and the way out. The thread scrolls under
+            its line, so nothing is cut off in mid-air and the X does not float over the text. */}
+        <header className="flex h-14 shrink-0 items-center gap-2 border-b pr-3 pl-6">
+          <IconSparkles2 className="text-muted-foreground size-4 shrink-0" />
+          <h2 className="min-w-0 flex-1 truncate text-sm font-medium">Edit with Atlas</h2>
+          <Tooltip side="bottom" content="Close Atlas">
+            <Button variant="ghost" size="icon-sm" aria-label="Close Atlas" onClick={() => onAct("chat")}>
+              <IconX />
+            </Button>
+          </Tooltip>
+        </header>
+        <div className="flex min-h-0 flex-1 flex-col gap-4 p-6 pt-0">
+        <Thread
+          // While the page prepares, Atlas says so; its message about the audience comes with the page.
+          msgs={history ? [...history, ...a.dock] : a.dock}
+          think={a.think}
+          className="-mr-2 w-[calc(100%+0.5rem)] pt-5 pr-2"
+        />
+        <Composer
+          field="d"
+          value={a.comp}
+          placeholder="Tell Atlas what to change…"
+          file={a.file}
+          onRemoveFile={() => onAct("rmfile:d")}
+          onAttach={onAttach}
+          onChange={onComp}
+          onSend={() => onAct("send:d")}
+        />
+        </div>
+      </aside>
+      )}
+      </div>
+    </div>
+  )
+}
