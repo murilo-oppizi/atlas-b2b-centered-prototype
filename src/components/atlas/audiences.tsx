@@ -29,6 +29,7 @@ import { Select } from "@/components/ui/select"
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table"
 import { Tooltip } from "@/components/ui/tooltip"
 import { OLD, letters, num, type State } from "@/lib/atlas"
+import { cn } from "@/lib/utils"
 
 /*
  * Audiences, as the page is drawn in Figma (Oppizi Platform Redesign, "Audiences page",
@@ -53,6 +54,8 @@ type Row = {
   created: string
   /** 0 to 1 while Atlas is building it. */
   building?: number
+  /** The build waits for the client: out of tokens, at its limit, or interrupted. */
+  held?: "paused" | "interrupted"
 }
 
 const SOURCE_LABEL: Record<SourceKey, string> = { csv: "File Upload", atlas: "Atlas B2B" }
@@ -70,11 +73,18 @@ export function AudiencesPage({ st, onAct }: { st: State; onAct: (action: string
   const [source, setSource] = useState("all")
   const [picked, setPicked] = useState<string[]>([])
 
+  // The client's audiences from Atlas: the one last opened and the others. Each is a row of its own;
+  // home-only segments are the newer ones, so they come first. What a row does when opened goes with it.
+  const ours = (au ? [{ a: au, act: "page:aud" }, ...st.others.map((a, i) => ({ a, act: "swap:" + i }))] : [])
+    .map((x, i) => ({ ...x, id: "atlas" + i }))
+    .sort((x, y) => +!!y.a.seg - +!!x.a.seg)
+  const ourAct = (id: string) => ours.find((x) => x.id === id)?.act
+
   const rows: Row[] = [
     ...(c.phase === "building"
-      ? [{ id: "building", name: "New audience", source: "atlas" as const, recipients: null, updated: TODAY, created: TODAY, building: c.prog }]
+      ? [{ id: "building", name: "New audience", source: "atlas" as const, recipients: null, updated: TODAY, created: TODAY, building: c.prog, held: c.pause ? (c.pause === "error" ? ("interrupted" as const) : ("paused" as const)) : undefined }]
       : []),
-    ...(au ? [{ id: "atlas", name: au.name, source: "atlas" as const, recipients: letters(au), updated: TODAY, created: TODAY }] : []),
+    ...ours.map(({ a, id }) => ({ id, name: a.name, source: "atlas" as const, recipients: letters(a), updated: TODAY, created: TODAY })),
     ...OLD.map(([name, people, date]) => ({ id: name, name, source: "csv" as const, recipients: people, updated: date, created: date })),
   ]
 
@@ -86,8 +96,9 @@ export function AudiencesPage({ st, onAct }: { st: State; onAct: (action: string
 
   const toggle = (id: string) => setPicked((now) => (now.includes(id) ? now.filter((value) => value !== id) : [...now, id]))
   const toggleAll = () => setPicked(allPicked ? chosen.filter((id) => !pickable.includes(id)) : [...new Set([...chosen, ...pickable])])
-  const open = (row: Row) => onAct(row.building !== undefined ? "page:atlas" : row.id === "atlas" ? "page:aud" : "out")
-  const campaign = (ids: string[]) => onAct(ids.length === 1 && ids[0] === "atlas" ? "camp" : "out")
+  const open = (row: Row) => onAct(row.building !== undefined ? "page:atlas" : (ourAct(row.id) ?? "out"))
+  // A campaign starts from the audience on its page: only the one last opened has it here.
+  const campaign = (ids: string[]) => onAct(ids.length === 1 && ourAct(ids[0]) === "page:aud" ? "camp" : "out")
 
   return (
     <div className="quiet-scrollbar min-w-0 flex-1 overflow-y-auto p-10 max-[760px]:p-4">
@@ -120,6 +131,7 @@ export function AudiencesPage({ st, onAct }: { st: State; onAct: (action: string
                 <AiRing>
                   <button
                     type="button"
+                    data-next={c.phase === "building" ? undefined : "page:atlas"}
                     onClick={() => onAct("newAtlas")}
                     className="focus-ring bg-card text-foreground inset-ring-border hover:bg-accent relative inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-md px-4 text-sm font-medium whitespace-nowrap shadow-xs inset-ring transition-colors select-none"
                   >
@@ -206,6 +218,7 @@ export function AudiencesPage({ st, onAct }: { st: State; onAct: (action: string
                               {atlas ? (
                                 <button
                                   type="button"
+                                  data-next={building ? "page:atlas" : undefined}
                                   onClick={() => open(row)}
                                   className="focus-ring min-w-0 truncate rounded-xs text-left hover:underline hover:underline-offset-4"
                                 >
@@ -214,17 +227,22 @@ export function AudiencesPage({ st, onAct }: { st: State; onAct: (action: string
                               ) : (
                                 <span className="min-w-0 truncate">{row.name}</span>
                               )}
-                              {row.id === "atlas" && au && !au.saved && (
+                              {ours.some((x) => x.id === row.id && !x.a.saved) && (
                                 <Badge variant="outline" className="text-muted-foreground font-normal">
                                   Unsaved changes
                                 </Badge>
                               )}
-                              {building && (
-                                <Badge variant="outline" className="text-muted-foreground font-normal">
-                                  <IconLoader2 className="size-3 animate-spin" />
-                                  Processing, {Math.round(100 * (row.building ?? 0))}%
-                                </Badge>
-                              )}
+                              {building &&
+                                (row.held ? (
+                                  <Badge variant={row.held === "paused" ? "warning" : "outline"} className={cn("font-normal", row.held === "interrupted" && "text-destructive")}>
+                                    {row.held === "paused" ? "Paused" : "Interrupted"}
+                                  </Badge>
+                                ) : (
+                                  <Badge variant="outline" className="text-muted-foreground font-normal">
+                                    <IconLoader2 className="size-3 animate-spin" />
+                                    Processing, {Math.round(100 * (row.building ?? 0))}%
+                                  </Badge>
+                                ))}
                             </span>
                           </TD>
                           <TD className="text-muted-foreground whitespace-nowrap">{SOURCE_LABEL[row.source]}</TD>
@@ -247,7 +265,13 @@ export function AudiencesPage({ st, onAct }: { st: State; onAct: (action: string
                                 </Tooltip>
                                 <MenuContent>
                                   {atlas && (
-                                    <MenuItem onClick={() => open(row)}>
+                                    <MenuItem
+                                      onClick={() => {
+                                        // The audience page, with the conversation with Atlas open beside it.
+                                        open(row)
+                                        if (row.building === undefined) onAct("chat:on")
+                                      }}
+                                    >
                                       <IconSparkles />
                                       Open in Atlas B2B
                                     </MenuItem>
@@ -273,7 +297,7 @@ export function AudiencesPage({ st, onAct }: { st: State; onAct: (action: string
                                     </>
                                   )}
                                   <MenuSeparator />
-                                  <MenuItem onClick={() => onAct("out")}>
+                                  <MenuItem variant="destructive" onClick={() => onAct("out")}>
                                     <IconTrash />
                                     Delete
                                   </MenuItem>

@@ -3,12 +3,12 @@ import { IconCheck, IconMinus } from "@tabler/icons-react"
 
 import { cn } from "@/lib/utils"
 
-/** Checkbox from the library: 16px, 6px radius, action/primary when checked. */
+/** Checkbox from the library: 16px, 6px radius, the interaction/input border of the fields, action/primary when checked. */
 export function Checkbox({ className, ...props }: CheckboxPrimitive.Root.Props) {
   return (
     <CheckboxPrimitive.Root
       className={cn(
-        "bg-outline-bg flex size-4 shrink-0 items-center justify-center rounded-sm border outline-none",
+        "bg-outline-bg border-input flex size-4 shrink-0 items-center justify-center rounded-sm border shadow-xs outline-none",
         "transition-[background-color,border-color,box-shadow] duration-fast",
         "focus-visible:border-ring focus-visible:shadow-[var(--ds-focus-default)]",
         "data-[checked]:bg-primary data-[checked]:border-primary data-[checked]:text-primary-foreground",

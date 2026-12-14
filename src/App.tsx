@@ -12,7 +12,7 @@ import { PrototypeStrip } from "@/components/prototype-strip"
 import { Header } from "@/components/shell/header"
 import { Sidebar } from "@/components/shell/sidebar"
 import { Toaster, toast } from "@/components/ui/toast"
-import { Atlas, HOME_ONLY, HOME_OR_OFFICE, clientPlan, num, tokNow, buildTxt } from "@/lib/atlas"
+import { ACC, Atlas, HOME_ONLY, HOME_OR_OFFICE, NONE_ASK, NO_ONE_OUT, builtOf, num, refsOf, tokNow, buildTxt } from "@/lib/atlas"
 import { MOTION } from "@/lib/motion"
 import { cn } from "@/lib/utils"
 
@@ -52,7 +52,8 @@ function useAtlas() {
   if (!engine.current) {
     engine.current = new Atlas({
       draw,
-      toast,
+      toast: (title, description, error, action) =>
+        toast(title, description, error, action && { label: action[1], onClick: () => engine.current?.act(action[0]) }),
       focus: (field) => (focus.current = field),
     })
   }
@@ -87,14 +88,15 @@ export default function App() {
   const [collapsed, setCollapsed] = useState(false)
 
   const page = c.page === "aud" && !st.au ? "atlas" : c.page
+  // The conversation is about the audience Atlas built, also while its home-only segment is the one on the page.
+  const built = builtOf(st)
 
   // The plan is shown once, in the card that asks for the go; after that it is the first step of the build card.
-  const rows = clientPlan(c)
   const handoff = useHandoff(c.msgs.length > 0)
 
   return (
     <div className="flex h-dvh flex-col">
-      <PrototypeStrip st={st} onAct={act} />
+      <PrototypeStrip st={st} onAct={act} onType={(field, value) => atlas.setComp(field, value)} />
       <div className="flex min-h-0 flex-1">
         <Sidebar
           collapsed={collapsed}
@@ -112,7 +114,8 @@ export default function App() {
             onAct={act}
           />
           <main
-            className="bg-canvas flex min-h-0 flex-1"
+            // While the client is asked whether to stop, the search waits, and so does everything that shows it moving.
+            className={cn("bg-canvas flex min-h-0 flex-1", st.modal === "stop" && "[&_*]:[animation-play-state:paused]!")}
             // The list of accounts can be dropped on the conversation.
             onDragOver={(event) => event.preventDefault()}
             onDrop={(event) => {
@@ -125,8 +128,11 @@ export default function App() {
               <AudiencesPage st={st} onAct={act} />
             ) : page === "aud" && st.au ? (
               <AudiencePage
+                // Each audience is a page of its own: one does not keep another's state.
+                key={st.others.length + "/" + (st.au.seg ? "s" : "b")}
                 a={st.au}
-                history={c.msgs}
+                history={st.au.seg ? undefined : c.msgs}
+                balance={c.tokens}
                 onAct={act}
                 onName={(value) => atlas.setName(value)}
                 onSearch={(value) => atlas.setSearch(value)}
@@ -135,6 +141,8 @@ export default function App() {
               />
             ) : !c.msgs.length || !handoff.shown ? (
               <Start
+                free={c.free}
+                audiences={refsOf(st)}
                 leaving={handoff.leaving}
                 value={c.comp}
                 file={c.file}
@@ -145,19 +153,22 @@ export default function App() {
                 onIdea={(text) => act("fill:" + text)}
               />
             ) : (
-              <div className="relative flex min-h-0 flex-1">
+              <div className="relative flex min-h-0 min-w-0 flex-1">
                 {/* Atlas: one column in the middle of the page, 720px wide. Everything it makes is a card in that column. */}
                 <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col", handoff.fresh && "fade-in")}>
                   <Thread
-                    // When the audience is ready Atlas says so here, in the message that opens its page's thread too.
-                    msgs={c.phase === "done" && st.au ? [...c.msgs, ...st.au.dock] : c.msgs}
-                    think={c.phase === "building" ? buildTxt(c) : c.think}
+                    msgs={c.msgs}
+                    // When the audience is ready Atlas says so under the card, in the message that opens its page's thread too:
+                    // the result first, then its word on it and its question, right over the field.
+                    closing={c.err === "empty" ? NONE_ASK : c.phase === "done" && built ? built.dock : undefined}
+                    // A paused build is doing nothing: no line says it is.
+                    think={c.phase === "building" ? !c.pause && buildTxt(c) : c.think}
                     // The thread scrolls at the edge of the page; its content keeps to the column.
                     className="px-[max(1.5rem,calc(50%-360px))] pt-8 max-[760px]:px-4"
                     // Once the build starts, the step it is on is a card at the end of the thread.
                     after={
-                      c.phase !== "chat" && (
-                        <SidePanel mode="inline" c={c} au={c.phase === "done" ? st.au : null} rows={rows} onAct={act} />
+                      (c.phase !== "chat" || c.err === "empty") && (
+                        <SidePanel mode="inline" c={c} au={c.phase === "done" ? built : null} own={!!ACC[st.acc].own} onAct={act} />
                       )
                     }
                   >
@@ -167,6 +178,7 @@ export default function App() {
                     <Composer
                       field="c"
                       value={c.comp}
+                      audiences={refsOf(st)}
                       placeholder="Reply to Atlas…"
                       file={c.file}
                       onRemoveFile={() => act("rmfile")}
@@ -179,6 +191,8 @@ export default function App() {
                           : c.q === 2
                             ? [{ label: "I have no list", onClick: () => act("nofile") }]
                             : c.q === 4
+                              ? [{ label: NO_ONE_OUT.replace(/\.$/, ""), onClick: () => act("answer:" + NO_ONE_OUT) }]
+                              : c.q === 5
                               ? [HOME_OR_OFFICE, HOME_ONLY].map((text) => ({
                                   label: text.replace(/\.$/, ""),
                                   onClick: () => act("answer:" + text),

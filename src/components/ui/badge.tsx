@@ -7,6 +7,7 @@ const VARIANTS = {
   outline: "bg-outline-bg text-foreground inset-ring inset-ring-border",
   // Success, Subtle: the status's subtle fill with its solid colour as text.
   success: "bg-success-subtle text-success-solid",
+  warning: "bg-warning-subtle text-warning-solid",
 } as const
 
 export function Badge({

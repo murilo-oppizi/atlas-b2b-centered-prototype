@@ -1,24 +1,25 @@
 import { useEffect, useState } from "react"
 import {
   IconArrowRight,
-  IconBriefcase,
-  IconBuilding,
   IconCheck,
-  IconHome,
   IconLoader2,
-  IconMapPin,
-  IconUsers,
   IconX,
   IconThumbUp,
-  IconCircleCheckFilled,
+  IconCoin,
+  IconMinus,
+  IconAlertTriangle,
+  IconUserOff,
+  IconPlayerPause,
+  IconPlayerStop,
 } from "@tabler/icons-react"
 
-import { COMPANIES, SC, STEPS, counts, findTxt, foundAt, matchTxt, num, order, progOf, type Audience, type Client, type PlanRow } from "@/lib/atlas"
+import { COMPANIES, LOW_MATCH, SC, STEPS, counts, findTxt, foundAt, lowOrder, matchTxt, num, order, progOf, type Audience, type Client } from "@/lib/atlas"
 import { Button, LinkButton } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
 import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
 
+import { PlanPanels } from "./go-card"
 import { MatchBar, MatchKeys } from "./match-views"
 import { Num } from "./num"
 
@@ -115,9 +116,10 @@ function Side({
   mode: "panel" | "inline"
   onClose?: () => void
   title: string
-  hint: React.ReactNode
+  /** A line under the title, only when it says something the card does not: the build's last moment. */
+  hint?: React.ReactNode
   /** A quiet figure at the right of the header. */
-  aside?: string
+  aside?: React.ReactNode
   children: React.ReactNode
 }) {
   /*
@@ -130,9 +132,9 @@ function Side({
       <header className={cn("flex items-start gap-2 border-b", mode === "inline" ? "px-5 py-4" : "px-6 py-4")}>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <PanelTitle>{title}</PanelTitle>
-          <p className="text-muted-foreground text-xs text-pretty">{hint}</p>
+          {hint && <p className="text-muted-foreground text-xs text-pretty">{hint}</p>}
         </div>
-        {aside && <p className="text-muted-foreground shrink-0 text-xs tabular-nums">{aside}</p>}
+        {aside && <div className="flex shrink-0 items-center tabular-nums">{aside}</div>}
         {onClose && (
           <Button variant="ghost" size="icon-xs" className="-mt-0.5 -mr-1.5" aria-label="Close the plan" onClick={onClose}>
             <IconX />
@@ -159,129 +161,6 @@ function Side({
   )
 }
 
-function Row({
-  label,
-  icon,
-  muted,
-  rule,
-  fresh,
-  delay = 0,
-  children,
-}: {
-  label: string
-  /** A small glyph before the label, in its colour: the rows of the plan have one each. */
-  icon?: React.ReactNode
-  muted?: boolean
-  /** A line above the row: it starts another group, or another part of the progress. */
-  rule?: boolean
-  /** Filled ("New") or changed ("Updated") by the last answer: the row is shaded in grey and the value comes in; the shade stays until the next answer. The word is for screen readers. */
-  fresh?: "New" | "Updated"
-  delay?: number
-  children: React.ReactNode
-}) {
-  return (
-    <>
-      {rule && <div role="presentation" className="my-2 border-t" />}
-      <div
-        className={cn(
-          "plan-row grid grid-cols-[100px_minmax(0,1fr)] gap-2 py-2 text-sm",
-          fresh && "is-fresh"
-        )}
-        style={fresh ? ({ "--plan-delay": delay + "ms" } as React.CSSProperties) : undefined}
-      >
-        <dt className="text-muted-foreground flex h-5 items-center gap-1.5 [&_svg]:size-3.5 [&_svg]:shrink-0">
-          {icon}
-          {label}
-        </dt>
-        <dd className={cn("plan-value min-w-0", muted ? "text-muted-foreground" : "font-medium")}>
-          {children}
-          {fresh && <span className="sr-only"> ({fresh} by your last answer)</span>}
-        </dd>
-      </div>
-    </>
-  )
-}
-
-const PLAN_ICONS: Record<string, React.ReactNode> = {
-  Companies: <IconBuilding />,
-  People: <IconUsers />,
-  Level: <IconBriefcase />,
-  Country: <IconMapPin />,
-  Letters: <IconHome />,
-}
-
-/**
- * A word every 120ms, about 8 a second. Slower than the conversation (22 a second): a value here is
- * two to four words, and at that pace it would be over before it is seen to be written.
- */
-const WORD_MS = 120
-
-/** A value the last answer filled, written out word by word as Atlas's answers are, `from` ms after the first row. */
-function Written({ text, from }: { text: string; from: number }) {
-  return (
-    <>
-      {/* Read out whole; the words that appear one by one are for the eye only. */}
-      <span className="sr-only">{text}</span>
-      <span aria-hidden="true">
-        {text.split(" ").map((word, i) => (
-          <span key={i} className="word-in" style={{ animationDelay: from + i * WORD_MS + "ms" }}>
-            {word}{" "}
-          </span>
-        ))}
-      </span>
-    </>
-  )
-}
-
-/** The view of the first step: what Atlas has understood so far. A row with no answer yet shows a short bar. */
-function PlanRows({ rows }: { rows: PlanRow[] }) {
-  // Which rows the last answer filled or changed. They are marked until the next answer changes the plan again.
-  const vals = rows.map((r) => r[1])
-  const sig = vals.join("|")
-  const [seen, setSeen] = useState({ sig, vals, fresh: [] as string[], changed: [] as string[], gen: 0 })
-  if (seen.sig !== sig) {
-    const hit = rows.filter((r, i) => r[1] !== "…" && r[1] !== seen.vals[i])
-    const fresh = hit.map((r) => r[0])
-    // A row that already had a value is "Updated"; one that was still waiting is "New".
-    const changed = hit.filter((r) => seen.vals[rows.indexOf(r)] !== "…").map((r) => r[0])
-    setSeen({ sig, vals, fresh, changed, gen: seen.gen + 1 })
-  }
-  return (
-    <>
-      {rows.map(([label, value, note]) => {
-        const at = seen.fresh.indexOf(label)
-        return (
-          <Row
-            key={at < 0 ? label : label + seen.gen}
-            label={label}
-            icon={PLAN_ICONS[label]}
-            muted={value === "…"}
-            fresh={at < 0 ? undefined : seen.changed.includes(label) ? "Updated" : "New"}
-            delay={at * 180}
-          >
-            {value === "…" ? (
-              // Not answered yet: a short bar where the value will be.
-              <>
-                <span className="bg-border my-[7px] block h-1.5 w-12 rounded-full" />
-                <span className="sr-only">Not known yet</span>
-              </>
-            ) : (
-              <>
-                {at < 0 ? value : <Written text={value} from={at * 180} />}
-                {note && (
-                  <span className="text-muted-foreground ml-2 font-normal">
-                    {at < 0 ? note : <Written text={note} from={at * 180 + value.split(" ").length * WORD_MS} />}
-                  </span>
-                )}
-              </>
-            )}
-          </Row>
-        )
-      })}
-    </>
-  )
-}
-
 /*
  * The text of these cards, kept to three sizes:
  *   text-sm   every line of content: a label in grey, its value in medium weight, a note in grey beside it;
@@ -289,15 +168,18 @@ function PlanRows({ rows }: { rows: PlanRow[] }) {
  *   text-2xl  a figure, in semibold.
  */
 
-/** The 50 companies with what each one gave, in a box of a fixed height that scrolls. */
-function CompanyList({ sc }: { sc: Client["sc"] }) {
+/**
+ * The 50 companies with what each one gave, in a box of a fixed height that scrolls. Of a search
+ * that did not reach the end, the first `co` are searched and the others are not.
+ */
+function CompanyList({ sc, co = 50 }: { sc: Client["sc"]; co?: number }) {
   return (
-    <ul className="quiet-scrollbar fade-rise -mr-2 flex h-[180px] flex-col overflow-y-auto border-t py-2 pr-2 text-sm" aria-label="Companies searched" tabIndex={0}>
+    <ul className="quiet-scrollbar fade-rise -mr-2 flex h-[180px] flex-col overflow-y-auto pr-2 text-sm" aria-label="Companies searched" tabIndex={0}>
       {COMPANIES.map((name, i) => (
         <li key={name} className="flex h-8 shrink-0 items-center gap-2">
-          <IconCheck className="text-success-solid size-4 shrink-0" />
-          <span className="min-w-0 flex-1 truncate">{name}</span>
-          <span className="text-muted-foreground shrink-0 tabular-nums">{foundAt(sc, i)} people</span>
+          {i < co ? <IconCheck className="text-success-solid size-4 shrink-0" /> : <IconMinus className="text-muted-foreground size-4 shrink-0" />}
+          <span className={cn("min-w-0 flex-1 truncate", i >= co && "text-muted-foreground")}>{name}</span>
+          <span className="text-muted-foreground shrink-0 tabular-nums">{i < co ? foundAt(sc, i) + " people" : "Not searched"}</span>
         </li>
       ))}
     </ul>
@@ -305,14 +187,23 @@ function CompanyList({ sc }: { sc: Client["sc"] }) {
 }
 
 type StageInfo = {
-  state: "done" | "now" | "next"
+  /** "stopped": ended before its end, by the client. */
+  state: "done" | "now" | "next" | "stopped" | "paused" | "failed"
   /** The stage's figure, large. Not known yet: a dash. */
   value?: string
   unit: string
   good?: boolean
+  /** Few people matched: said beside the figure, as "Good" is. */
+  low?: boolean
   foot: string
   /** What the stage is doing this second, at the right of its foot. */
   now?: string
+  /** How many of the 50 companies are searched, when the search did not reach the end. */
+  co?: number
+  /** The companies are not offered: there is nobody to show in them. */
+  noList?: boolean
+  /** In place of "Up next", for a stage that will not run. */
+  tag?: string
   bar: React.ReactNode
 }
 
@@ -321,25 +212,42 @@ type StageInfo = {
  * its bar, and a line under the bar. The two stand side by side, so the build reads left to right,
  * and each one keeps its place and its size from the first second to the end.
  */
-function Stage({ n, name, s, action }: { n: number; name: string; s: StageInfo; action?: React.ReactNode }) {
+function Stage({ n, name, s, action, top, below }: { n: number; name: string; s: StageInfo; action?: React.ReactNode; /** At the right of the stage's name: what can be done to this stage now. */ top?: React.ReactNode; /** What explains this stage's bar, under a line: the legend of its colours. */ below?: React.ReactNode }) {
   return (
     <div className="flex min-w-0 flex-col gap-3 rounded-lg border p-4" aria-current={s.state === "now" ? "step" : undefined}>
       <div className="flex h-5 items-center gap-2 text-sm">
-        <span className="flex size-4 shrink-0 items-center justify-center">
-          {s.state === "done" ? (
-            <IconCircleCheckFilled className="text-success-solid size-4" />
+        {/* The stage's state: a mark on a round tile of its colour, 20px, as tall as the name's line. */}
+        <span
+          className={cn(
+            "flex size-5 shrink-0 items-center justify-center rounded-full [&_svg]:size-3 [&_svg]:stroke-[2.5]",
+            s.state === "done" && "bg-success-subtle text-success-solid",
+            s.state === "paused" && "bg-warning-subtle text-warning-solid",
+            s.state === "failed" && "bg-destructive-10 text-destructive",
+            // Ended before every company was searched: over, and not a full run.
+            s.state === "stopped" && "bg-muted text-muted-foreground",
+            s.state === "now" && "bg-brand-subtle text-primary",
+            s.state === "next" && "text-muted-foreground inset-ring-border text-[10px] font-medium inset-ring"
+          )}
+        >
+          {s.state === "done" || s.state === "stopped" ? (
+            <IconCheck />
+          ) : s.state === "paused" ? (
+            <IconPlayerPause />
+          ) : s.state === "failed" ? (
+            <IconAlertTriangle />
           ) : s.state === "now" ? (
-            <IconLoader2 className="text-primary size-4 animate-spin motion-reduce:animate-none" />
+            <IconLoader2 className="animate-spin motion-reduce:animate-none" />
           ) : (
-            <span className="text-muted-foreground inset-ring-border flex size-4 items-center justify-center rounded-full text-[10px] font-medium inset-ring">{n}</span>
+            n
           )}
         </span>
-        <span className={cn("font-medium", s.state === "next" && "text-muted-foreground")}>{name}</span>
+        <span className={cn("truncate font-medium", s.state === "next" && "text-muted-foreground")}>{name}</span>
         {s.state === "next" && (
           <Badge variant="outline" className="ml-auto">
-            Up next
+            {s.tag ?? "Up next"}
           </Badge>
         )}
+        {top && <span className="-my-1 ml-auto flex">{top}</span>}
       </div>
       <p className="flex h-9 items-baseline gap-2">
         <span className={cn("text-3xl leading-9 font-semibold tracking-tight tabular-nums", !s.value && "text-muted-foreground font-normal")}>{s.value ?? "–"}</span>
@@ -350,6 +258,7 @@ function Stage({ n, name, s, action }: { n: number; name: string; s: StageInfo; 
             Good
           </Badge>
         )}
+        {s.low && <Badge variant="warning">Low</Badge>}
       </p>
       {s.bar}
       <div className="text-muted-foreground flex h-5 items-center justify-between gap-3 text-xs tabular-nums">
@@ -360,6 +269,7 @@ function Stage({ n, name, s, action }: { n: number; name: string; s: StageInfo; 
           </span>
         ))}
       </div>
+      {below && <div className="border-t pt-3">{below}</div>}
     </div>
   )
 }
@@ -368,7 +278,7 @@ function Stage({ n, name, s, action }: { n: number; name: string; s: StageInfo; 
  * The Build card under its header: the two stages side by side, then the legend of the matching
  * bar. The companies searched open under them, across the card, from the first stage's foot.
  */
-function BuildBody({ sc, find, match, keys }: { sc: Client["sc"]; find: StageInfo; match: StageInfo; keys: React.ReactNode }) {
+function BuildBody({ sc, find, match, keys, notice, stop }: { sc: Client["sc"]; find: StageInfo; match: StageInfo; keys: React.ReactNode; /** The button that stops the search, in the stage it stops. */ stop?: React.ReactNode; /** Under the stages, what the build waits for. */ notice?: React.ReactNode }) {
   const [open, setOpen] = useState(false)
   return (
     <div className="flex flex-col gap-4 py-2">
@@ -377,18 +287,21 @@ function BuildBody({ sc, find, match, keys }: { sc: Client["sc"]; find: StageInf
           n={1}
           name="Find people"
           s={find}
+          top={stop}
           action={
-            find.state === "done" ? (
+            find.state !== "now" && !find.noList ? (
               <LinkButton className="shrink-0 text-xs" aria-expanded={open} onClick={() => setOpen(!open)}>
                 {open ? "Hide companies" : "Show companies"}
               </LinkButton>
             ) : undefined
           }
+          // The companies open in this stage: they are what it searched.
+          below={open && find.state !== "now" ? <CompanyList sc={sc} co={find.co} /> : undefined}
         />
-        <Stage n={2} name="Match homes" s={match} />
+        {/* The legend is in this stage: its colours are those of this bar only. */}
+        <Stage n={2} name="Match homes" s={match} below={keys} />
       </div>
-      {keys}
-      {open && find.state === "done" && <CompanyList sc={sc} />}
+      {notice}
     </div>
   )
 }
@@ -403,7 +316,7 @@ const COUNTED = new WeakSet<Client>()
  * A figure of the finished audience in a panel of its own, as the stages of the build are:
  * what it counts, the number large, and a line under it.
  */
-function Tile({ label, value, note, good }: { label: string; value: React.ReactNode; note: string; good?: boolean }) {
+function Tile({ label, value, note, good, low }: { label: string; value: React.ReactNode; note: string; good?: boolean; low?: boolean }) {
   return (
     <div className="flex min-w-0 flex-col gap-2 rounded-lg border p-4">
       <dt className="text-muted-foreground truncate text-sm">{label}</dt>
@@ -415,6 +328,7 @@ function Tile({ label, value, note, good }: { label: string; value: React.ReactN
             Good
           </Badge>
         )}
+        {low && <Badge variant="warning">Low</Badge>}
       </dd>
       <dd className="text-muted-foreground truncate text-xs tabular-nums">{note}</dd>
     </div>
@@ -426,16 +340,16 @@ function Tile({ label, value, note, good }: { label: string; value: React.ReactN
  * home, and where they are. This is where the client first learns them, so here they
  * count up, one after the other, once.
  */
-function Result({ c, n, home }: { c: Client; n: number; home: number }) {
+function Result({ c, n, home, co = 50 }: { c: Client; n: number; home: number; co?: number }) {
   const [intro] = useState(() => !COUNTED.has(c))
   useEffect(() => void COUNTED.add(c), [c])
   const good = n > 0 && home / n >= GOOD_MATCH
   const s = SC[c.sc]
   return (
     <div className="grid grid-cols-3 gap-3 max-[560px]:grid-cols-1">
-      <Tile label="People" value={<Num value={n} intro={intro} delay={250} />} note={"50 companies · ~" + Math.round(n / 50) + " each"} />
+      <Tile label="People" value={<Num value={n} intro={intro} delay={250} />} note={"at " + co + " companies"} />
       {/* A client has nothing to compare a third with: 30% or more is a good match, and the card says so. */}
-      <Tile label="Home match" value={<Num value={n ? Math.round((100 * home) / n) : 0} suffix="%" intro={intro} delay={370} />} good={good} note={num(home) + " of " + num(n) + " people"} />
+      <Tile label="Home match" value={<Num value={n ? Math.round((100 * home) / n) : 0} suffix="%" intro={intro} delay={370} />} good={good} low={n > 0 && home / n < LOW_MATCH} note={num(home) + " of " + num(n) + " people"} />
       {/* Where they are: a letter is a thing sent to a place, and the client thinks of the audience on a map. */}
       <Tile label="Cities" value={<Num value={s.cities} intro={intro} delay={490} />} note={"most in " + s.top + " · " + Math.round((100 * s.topN) / s.n) + "%"} />
     </div>
@@ -455,7 +369,7 @@ function Result({ c, n, home }: { c: Client; n: number; home: number }) {
 export function SidePanel({
   c,
   au,
-  rows,
+  own,
   onAct,
   mode,
   onClose,
@@ -465,14 +379,24 @@ export function SidePanel({
   onClose?: () => void
   /** The audience, once it is built: the last step then shows it and offers to open it. */
   au: Audience | null
-  rows: PlanRow[]
+  /** Our own account: tokens are at cost. */
+  own: boolean
   onAct: (action: string) => void
 }) {
-  const q = progOf(c.sc, c.prog)
-  const cells = order(c.sc)
-  const n = SC[c.sc].n
+  // A stopped build is the people found by then: its counts, its squares and its total are theirs.
+  // The search stops there; the matching of those people then runs as for any build.
+  const stopped = c.cut !== null
+  const live = progOf(c.sc, c.prog)
+  const n = stopped ? c.cut! : SC[c.sc].n
+  // A build that matched few homes shows it here too: its squares, its share and its counts are its own.
+  const low = c.err === "low" && !!au
+  const cells = low ? lowOrder(c.sc) : stopped ? order(c.sc).slice(0, n) : order(c.sc)
+  const matched = stopped ? Math.floor(n * Math.max(0, (c.prog - 0.3) / 0.7)) : 0
+  const q = stopped ? { co: c.cutCo, found: n, done: matched, home: cells.slice(0, matched).filter((k) => k === "h").length, find: false } : low ? { ...live, home: cells.slice(0, live.done).filter((k) => k === "h").length } : live
   // Where the build is. Finding people and matching homes are one step: Build.
-  const at = c.phase === "chat" ? 0 : au ? 2 : 1
+  // A search that found nobody ended at the Build step: its card shows the empty result.
+  const none = c.err === "empty"
+  const at = none ? 1 : c.phase === "chat" ? 0 : au ? 2 : 1
   // The card shows the step the build is on, unless another was clicked; when the build moves on, it follows again.
   const [pick, setPick] = useState<{ at: number; view: number | null }>({ at, view: null })
   if (pick.at !== at) setPick({ at, view: null })
@@ -488,8 +412,11 @@ export function SidePanel({
 
   if (view === 0) {
     return (
-      <Side {...side} title="Plan" hint="What Atlas will search for, from your answers.">
-        <PlanRows rows={rows} />
+      <Side {...side} title="Plan">
+        {/* The same panels the client agreed to on the final go, with the balance as it was then. */}
+        <div className="py-2">
+          <PlanPanels c={c} own={own} balance={c.phase === "chat" ? c.tokens : c.tok0} />
+        </div>
       </Side>
     )
   }
@@ -500,42 +427,118 @@ export function SidePanel({
     return (
       <Side
         {...side}
-        title={au ? "Audience built" : "Building your audience"}
-        aside={num(q.found) + " tokens used"}
+        title={none ? "No audience built" : c.pause === "error" ? "Build interrupted" : c.pause ? "Build paused" : !au ? "Building your audience" : "Audience built"}
+        aside={
+          // What the build has cost so far, with the coin the balance in the header has: a token for
+          // each person found.
+          !c.free &&
+          q.found > 0 && (
+            <Badge variant="secondary" className="tabular-nums">
+              <IconCoin className="size-3" />
+              {num(q.found)} {q.found === 1 ? "token" : "tokens"} used
+            </Badge>
+          )
+        }
         hint={
-          au ? (
-            "Everyone is found and checked."
-          ) : c.sort ? (
-            // The last moment of the build: nothing else changes, this line has a light passing over it.
+          // The last moment of the build: nothing else changes, so this line says it, with a light passing over it.
+          !au && c.sort ? (
             <span className="text-shimmer" role="status">
               Preparing your audience
             </span>
-          ) : q.find ? (
-            "Finding the people in your plan."
-          ) : (
-            "Checking each person\u2019s address."
-          )
+          ) : undefined
         }
       >
         <BuildBody
           sc={c.sc}
           find={{
-            state: q.find ? "now" : "done",
-            value: num(q.found),
-            unit: q.find ? "people so far" : "people",
-            foot: q.co + " of 50 companies",
-            now: q.find ? "Searching " + COMPANIES[Math.min(q.co, 49)] : undefined,
-            bar: <Progress value={Math.min(100, (100 * c.prog) / 0.3)} aria-label={findTxt(c.sc, c.prog)} />,
+            ...(none
+              ? // Every company was searched, and nobody in them fits the plan.
+                { state: "stopped" as const, value: "0", unit: "people", foot: "50 of 50 companies", noList: true, bar: <Progress value={100} aria-label="All 50 companies searched" /> }
+              : {
+                  state: c.pause === "error" ? ("failed" as const) : c.pause ? ("paused" as const) : stopped ? ("stopped" as const) : q.find ? ("now" as const) : ("done" as const),
+                  value: num(q.found),
+                  unit: (q.found === 1 ? "person" : "people") + (q.find ? " so far" : ""),
+                  foot: q.co + " of 50 companies",
+                  co: c.pause || stopped ? q.co : undefined,
+                  now: q.find ? "Searching " + COMPANIES[Math.min(q.co, 49)] : undefined,
+                  bar: <Progress value={stopped ? 2 * c.cutCo : Math.min(100, (100 * c.prog) / 0.3)} aria-label={findTxt(c.sc, c.prog)} />,
+                }),
           }}
           match={{
             state: q.find ? "next" : checked ? "done" : "now",
+            // With nobody found there is nobody to match.
+            tag: none ? "Skipped" : undefined,
             value: q.done ? share + "%" : undefined,
             unit: q.done ? "home match" : "",
             good: checked && q.home / n >= GOOD_MATCH,
-            foot: q.find ? "Starts when everyone is found" : num(q.done) + " of " + num(n) + " checked",
+            low: checked && q.home / n < LOW_MATCH,
+            foot: q.find ? "" : num(q.done) + " of " + num(n) + " checked",
             bar: <MatchBar cells={cells} done={q.done} label={matchTxt(c.sc, c.prog)} />,
           }}
           keys={<MatchKeys cells={cells} done={q.done} />}
+          stop={
+            // Only the search can be stopped, so the button is in its stage: what is found by then is kept.
+            q.find &&
+            !au &&
+            !none &&
+            !c.pause && (
+              <Button variant="destructive" size="2xs" onClick={() => onAct("stop")}>
+                <IconPlayerStop />
+                Stop
+              </Button>
+            )
+          }
+          notice={
+            // Out of tokens with companies still to search: the two ways on, in the card that is waiting.
+            none ? (
+              <div className="fade-rise flex items-center gap-4 rounded-lg border p-4">
+                <span className="bg-muted text-muted-foreground flex size-9 shrink-0 items-center justify-center rounded-md">
+                  <IconUserOff className="size-5" />
+                </span>
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  <p className="text-sm font-medium">Nobody found</p>
+                  <p className="text-muted-foreground text-xs text-pretty">No tokens were used.</p>
+                </div>
+              </div>
+            ) : c.pause && (
+              <div className="fade-rise flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg border p-4">
+                {c.pause === "error" ? (
+                  <span className="bg-destructive-10 text-destructive flex size-9 shrink-0 items-center justify-center rounded-md">
+                    <IconAlertTriangle className="size-5" />
+                  </span>
+                ) : (
+                  <span className="bg-warning-subtle text-warning-solid flex size-9 shrink-0 items-center justify-center rounded-md">
+                    <IconCoin className="size-5" />
+                  </span>
+                )}
+                <div className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
+                  <p className="text-sm font-medium">{c.pause === "error" ? "The search was interrupted" : c.pause === "limit" ? "Spending limit reached" : "You are out of tokens"}</p>
+                  <p className="text-muted-foreground text-xs text-pretty">
+                    {c.pause === "error" && "Something went wrong on our side. "}
+                    {50 - q.co} of your 50 companies are not searched yet.
+                  </p>
+                </div>
+                <div className="ml-auto flex gap-2">
+                  <Button variant="outline" size="sm" onClick={() => onAct("keep")}>
+                    Keep the {num(q.found)} found
+                  </Button>
+                  {c.pause === "error" ? (
+                    <Button data-next="retry" size="sm" onClick={() => onAct("retry")}>
+                      Try again
+                    </Button>
+                  ) : c.pause === "limit" ? (
+                    <Button data-next="raise" size="sm" onClick={() => onAct("raise")}>
+                      Raise the limit
+                    </Button>
+                  ) : (
+                    <Button data-next="tokens" size="sm" onClick={() => onAct("tokens")}>
+                      Buy tokens
+                    </Button>
+                  )}
+                </div>
+              </div>
+            )
+          }
         />
       </Side>
     )
@@ -544,7 +547,7 @@ export function SidePanel({
   // The last step: the audience itself, with the button that opens it, then what it holds in three panels.
   const k = au ? counts(au) : { n, home: SC[c.sc].home }
   return (
-    <Side {...side} title="Your audience" hint="What Atlas built from your plan.">
+    <Side {...side} title="Your audience">
       <div className="flex flex-col gap-3 py-2">
         {au && (
           <div className="flex items-center gap-3 rounded-lg border p-4">
@@ -555,13 +558,13 @@ export function SidePanel({
               <p className="truncate text-base font-medium">{au.name}</p>
               <p className="text-muted-foreground truncate text-xs">Saved in Audiences</p>
             </div>
-            <Button size="sm" className="shrink-0" onClick={() => onAct("open")}>
+            <Button data-next="open" size="sm" className="shrink-0" onClick={() => onAct("open")}>
               Open audience
               <IconArrowRight />
             </Button>
           </div>
         )}
-        <Result c={c} n={k.n} home={k.home} />
+        <Result c={c} n={k.n} home={k.home} co={au?.part?.co} />
       </div>
     </Side>
   )

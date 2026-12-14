@@ -53,8 +53,17 @@ export function TR({
   )
 }
 
-export function TH({ className, children }: { className?: string; children?: React.ReactNode }) {
-  return <th className={cn("h-10 px-2 font-medium whitespace-nowrap first:pl-4 last:pr-4", className)}>{children}</th>
+export function TH({
+  className,
+  children,
+  ariaSort,
+}: {
+  className?: string
+  children?: React.ReactNode
+  /** On a column the rows are sorted by. */
+  ariaSort?: "ascending" | "descending"
+}) {
+  return <th aria-sort={ariaSort} className={cn("h-10 px-2 font-medium whitespace-nowrap first:pl-4 last:pr-4", className)}>{children}</th>
 }
 
 export function TD({ className, children, colSpan }: { className?: string; children?: React.ReactNode; colSpan?: number }) {

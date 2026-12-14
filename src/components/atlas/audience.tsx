@@ -1,7 +1,8 @@
-import { IconArrowLeft, IconCheck, IconChevronDown, IconSend, IconSearch, IconSparkles2, IconThumbUp, IconX } from "@tabler/icons-react"
+import { IconAlertTriangle, IconArrowDown, IconBuilding, IconCoins, IconUsers, IconArrowLeft, IconArrowUp, IconArrowsSort, IconCheck, IconChevronDown, IconHome, IconSend, IconSearch, IconSparkles2, IconThumbUp, IconX } from "@tabler/icons-react"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 
 import { Composer, Thread } from "@/components/atlas/chat"
+import { Item } from "@/components/atlas/go-card"
 import { Num, still } from "@/components/atlas/num"
 import { Badge } from "@/components/ui/badge"
 import { Button, LinkButton } from "@/components/ui/button"
@@ -9,13 +10,12 @@ import { Card } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Pagination } from "@/components/ui/pagination"
 import { Input } from "@/components/ui/input"
-import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu"
-import { RadioCard } from "@/components/ui/radio-card"
+import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu"
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table"
 import { Tabs } from "@/components/ui/tabs"
 import { Tooltip } from "@/components/ui/tooltip"
 import { EASE_ENTER, MOTION } from "@/lib/motion"
-import { PAGE_SIZE, counts, letters, listOf, num, type Audience, type Dest, type Level, type Msg, type Person } from "@/lib/atlas"
+import { ADD, PAGE_SIZE, counts, destOf, denseNote, denseOf, denseTitle, letters, listOf, num, type Audience, type Dest, type Level, type Msg, type Person, type SortKey } from "@/lib/atlas"
 import { cn } from "@/lib/utils"
 
 /** Where a person's letter goes. "l": at the office, but the audience mails homes only. */
@@ -29,6 +29,15 @@ export function DestBadge({ d }: { d: Dest | "l" }) {
     </Badge>
   )
 }
+
+/** The table's columns, each sorted by its title. */
+const COLUMNS: [SortKey, string][] = [
+  ["n", "Name"],
+  ["t", "Title"],
+  ["c", "Company"],
+  ["l", "City"],
+  ["d", "Letter goes to"],
+]
 
 /** How long a person who left the audience takes to fade from the table. */
 const OUT_MS = MOTION.base
@@ -132,8 +141,39 @@ function Stat({ value, suffix, label, good }: { value: number; suffix?: string; 
 }
 
 /**
+ * The go for adding people to an audience that is built, in the chat beside it: the final go of
+ * the first build, in the width of the panel. What is searched for, where, where the letters go,
+ * and what it costs; the most it can take is on the button.
+ */
+function AddCard({ a, balance, onAct }: { a: Audience; balance: number; onAct: (action: string) => void }) {
+  return (
+    <section className="fade-rise bg-card shrink-0 rounded-xl border shadow-sm">
+      <header className="border-b px-5 py-4">
+        <h3 className="text-base font-medium">Add these people?</h3>
+      </header>
+      <ul className="flex flex-col gap-3 px-5 py-5">
+        <Item icon={<IconUsers />} title={"~" + num(ADD.est) + " people"} note={ADD.who} />
+        <Item icon={<IconBuilding />} title="The same 50 companies" note="United States" />
+        {a.mode === "home" ? (
+          <Item icon={<IconHome />} title="Home address only" note="No letter when the match is not certain" />
+        ) : (
+          <Item icon={<IconHome />} title="Home address first" note="Office when the match is not certain" />
+        )}
+        <Item icon={<IconCoins />} title={"~" + num(ADD.est) + " tokens"} note={"1 token per person found · " + num(balance - ADD.est) + " left after"} />
+      </ul>
+      <div className="flex flex-wrap justify-end gap-2 border-t px-5 py-4">
+        <Button variant="outline" onClick={() => onAct("add:no")}>
+          Cancel
+        </Button>
+        <Button data-next="add:go" onClick={() => onAct("add:go")}>Add for up to {num(ADD.lim)} tokens</Button>
+      </div>
+    </section>
+  )
+}
+
+/**
  * The audience, in Audiences: its name, where the letters go, the people, and Atlas beside
- * them to change it by chat. Atlas is on the left, as in the conversation that built it.
+ * them to change it by chat. Atlas is on the right, where the assistant of the app opens.
  */
 export function AudiencePage({
   a,
@@ -143,6 +183,7 @@ export function AudiencePage({
   onSearch,
   onComp,
   onAttach,
+  balance,
 }: {
   a: Audience
   /** The conversation this audience was built in, shown above what is said about it since. */
@@ -152,9 +193,12 @@ export function AudiencePage({
   onSearch: (value: string) => void
   onComp: (value: string) => void
   onAttach: (name: string) => void
+  /** The client's tokens. */
+  balance: number
 }) {
   const k = counts(a)
   const list = listOf(a)
+  const dense = denseOf(a)
   // The table is in pages. After a removal or a filter the page may be past the end: it is the last one then.
   const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE))
   const page = Math.min(a.page, pages)
@@ -180,7 +224,7 @@ export function AudiencePage({
   const [intro] = useState(a.boot)
   const column = useRef<HTMLDivElement>(null)
   const panel = useLinger(a.chat, PANEL_MS)
-  const edit = useEdit(list.slice(from, from + shown), a.view + "/" + a.comm + "/" + Object.keys(a.rm).length, column)
+  const edit = useEdit(list.slice(from, from + shown), a.view + "/" + a.comm + "/" + Object.keys(a.rm).length + "/" + (a.add?.state === "done"), column)
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 max-[760px]:flex-col max-[760px]:overflow-y-auto">
@@ -198,6 +242,7 @@ export function AudiencePage({
         <div className="-mb-3 flex shrink-0">
           <button
             type="button"
+            data-next="page:audiences"
             onClick={() => onAct("page:audiences")}
             className="focus-ring text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 rounded-xs text-sm transition-colors [&_svg]:size-4"
           >
@@ -247,13 +292,13 @@ export function AudiencePage({
                   Audience saved
                 </span>
               ) : (
-                <Button variant="outline" className="rounded-r-none" onClick={() => onAct("save")}>
+                <Button data-next="save" variant="outline" className="rounded-r-none" onClick={() => onAct("save")}>
                   Save changes
                 </Button>
               )}
               <Menu>
                 <MenuTrigger
-                  render={<Button variant="outline" className="-ml-px w-9 rounded-l-none px-0" aria-label="More audience options" />}
+                  render={<Button variant="outline" data-next="chat" className="-ml-px w-9 rounded-l-none px-0" aria-label="More audience options" />}
                 >
                   <IconChevronDown />
                 </MenuTrigger>
@@ -269,6 +314,24 @@ export function AudiencePage({
                       </span>
                     </span>
                   </MenuItem>
+                  {/*
+                    Under a line, what makes another audience from this one and leaves this one as it is:
+                    the people matched to a home, as an audience of their own. It asks first.
+                  */}
+                  {!a.seg && (
+                    <>
+                      <MenuSeparator />
+                      <MenuItem className="items-start gap-3" onClick={() => onAct("segment")}>
+                        <span className="text-muted-foreground mt-0.5 flex">
+                          <IconHome />
+                        </span>
+                        <span className="flex flex-col">
+                          <span className="font-medium">Create home-only segment</span>
+                          <span className="text-muted-foreground text-xs text-pretty">{num(k.home)} people with a home address. No tokens used.</span>
+                        </span>
+                      </MenuItem>
+                    </>
+                  )}
                 </MenuContent>
               </Menu>
             </div>
@@ -276,7 +339,7 @@ export function AudiencePage({
               side="bottom"
               content={a.saved ? "Use this audience in a new campaign" : "Save changes and use this audience in a new campaign"}
             >
-              <Button onClick={() => onAct("camp")}>
+              <Button data-next="camp" onClick={() => onAct("camp")}>
                 <IconSend />
                 Create campaign
               </Button>
@@ -284,36 +347,46 @@ export function AudiencePage({
           </div>
         </div>
         {/* Where it comes from and what it cost. The counts are in the cards, once. */}
-        <p className="text-muted-foreground text-sm">Built with Atlas B2B for {num(a.tok)} tokens</p>
+        {a.seg ? (
+          // A segment is an audience of its own: it says what it is, and names no other audience.
+          <p className="text-muted-foreground text-sm">Home-only segment</p>
+        ) : (
+          <p className="text-muted-foreground text-sm">{a.tok ? "Built with Atlas B2B for " + num(a.tok) + " tokens" : "Built with Atlas B2B · Free"}</p>
+        )}
         </div>
 
         {/* Four figures, each said once on the page. They are still when the page opens and move when the audience changes. */}
-        <div className="grid shrink-0 grid-cols-4 gap-3 max-sm:grid-cols-2">
-          <Stat value={k.n} label="People" />
-          <Stat value={50} label="Companies" />
-          <Stat value={Math.round((100 * k.home) / k.n)} suffix="%" label="Home match rate" good={k.home / k.n >= 0.3 ? "Good" : undefined} />
-          {/* The one figure the choice under it changes. */}
-          <Stat value={letters(a)} label="Letters to send" />
-        </div>
+        {a.seg ? (
+          // In a segment everyone is matched to a home: the rate would be 100% and says nothing, so it is not shown.
+          <div className="grid shrink-0 grid-cols-3 gap-3 max-sm:grid-cols-1">
+            <Stat value={k.n} label="People" />
+            <Stat value={a.part?.co ?? 50} label="Companies" />
+            <Stat value={letters(a)} label="Letters to send" />
+          </div>
+        ) : (
+          <div className="grid shrink-0 grid-cols-4 gap-3 max-sm:grid-cols-2">
+            <Stat value={k.n} label="People" />
+            <Stat value={a.part?.co ?? 50} label="Companies" />
+            <Stat value={Math.round((100 * k.home) / k.n)} suffix="%" label="Home match rate" good={k.home / k.n >= 0.3 ? "Good" : undefined} />
+            {/* How many letters this audience makes: everyone with an address, as the client answered Atlas. The choice is not made on this page. */}
+            <Stat value={letters(a)} label="Letters to send" />
+          </div>
+        )}
 
-        <div
-          className="flex shrink-0 gap-3 max-sm:flex-col"
-          role="radiogroup"
-          aria-label="Where letters go"
-        >
-          <RadioCard
-            checked={a.mode === "both"}
-            onSelect={() => onAct("mode:both")}
-            title="Home, otherwise office"
-            description="Unmatched people get it at work"
-          />
-          <RadioCard
-            checked={a.mode === "home"}
-            onSelect={() => onAct("mode:home")}
-            title="Home only"
-            description="Unmatched people get no letter"
-          />
-        </div>
+        {/* Some addresses each get very many of the letters: a warning, with the way to them. */}
+        {dense.length > 0 && (
+          <div className="bg-warning-subtle border-warning-border flex shrink-0 flex-wrap items-center gap-x-3 gap-y-3 rounded-lg border p-4 text-[var(--ds-status-warning-subtle-foreground)]">
+            <IconAlertTriangle className="size-5 shrink-0" />
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <p className="text-sm font-medium tabular-nums">{denseTitle(dense)}</p>
+              <p className="text-sm text-pretty">{denseNote(dense)}</p>
+            </div>
+            {/* A ghost button in the alert's own colour: its hover is a tint of that colour, not the grey of the page. */}
+            <Button variant="ghost" size="sm" className="text-inherit hover:bg-[color-mix(in_srgb,currentColor_10%,transparent)]" onClick={() => onAct("dense")}>
+              {dense.length === 1 ? "Review this address" : "Review these addresses"}
+            </Button>
+          </div>
+        )}
 
         {picks.length ? (
           <div className="flex min-h-9 flex-wrap items-center gap-2">
@@ -336,9 +409,12 @@ export function AudiencePage({
               leading={<IconSearch />}
               className="w-[260px] max-sm:w-full"
             />
-            <div className="ml-auto max-sm:ml-0">
-              <Tabs aria-label="Where the letter goes" value={a.lvl} onValueChange={(value) => onAct("lvl:" + value)} options={places} />
-            </div>
+            {/* A segment has one kind of address, so there is nothing to filter by. */}
+            {!a.seg && (
+              <div className="ml-auto max-sm:ml-0">
+                <Tabs aria-label="Where the letter goes" value={a.lvl} onValueChange={(value) => onAct("lvl:" + value)} options={places} />
+              </div>
+            )}
           </div>
         )}
 
@@ -356,10 +432,23 @@ export function AudiencePage({
                   aria-label={allPicked ? "Clear the selection" : "Select everyone in the list"}
                 />
               </TH>
-              <TH>Name</TH>
-              <TH>Title</TH>
-              <TH>Company</TH>
-              <TH className="w-px whitespace-nowrap">Letter goes to</TH>
+              {COLUMNS.map(([by, label]) => {
+                const on = a.sort?.by === by
+                const Arrow = !on ? IconArrowsSort : a.sort?.desc ? IconArrowDown : IconArrowUp
+                return (
+                  <TH key={by} ariaSort={on ? (a.sort?.desc ? "descending" : "ascending") : undefined} className={by === "d" ? "w-px" : undefined}>
+                    {/* The arrows show on a sorted column, and on the others when pointed at or reached by keyboard. */}
+                    <button
+                      type="button"
+                      onClick={() => onAct("sort:" + by)}
+                      className="group focus-ring hover:text-foreground -mx-1 flex cursor-pointer items-center gap-1 rounded-xs px-1 font-medium"
+                    >
+                      {label}
+                      <Arrow className={cn("size-3.5 shrink-0 transition-opacity duration-fast", on ? "opacity-100" : "text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100")} />
+                    </button>
+                  </TH>
+                )
+              })}
             </TR>
           </THead>
           <TBody>
@@ -372,20 +461,17 @@ export function AudiencePage({
                   </TD>
                   <TD className="text-foreground font-medium whitespace-nowrap">{p.n}</TD>
                   <TD>{p.t}</TD>
-                  {/* One column for the company: its location is the second line, so the table keeps room for the rest. */}
+                  <TD className="whitespace-nowrap">{p.c}</TD>
+                  <TD className="whitespace-nowrap">{p.l}</TD>
                   <TD>
-                    <span className="block whitespace-nowrap">{p.c}</span>
-                    <span className="text-muted-foreground block text-xs">{p.l}</span>
-                  </TD>
-                  <TD>
-                    <DestBadge d={a.mode === "home" && p.d === "o" ? "l" : p.d} />
+                    <DestBadge d={a.mode === "home" && destOf(a, p) === "o" ? "l" : destOf(a, p)} />
                   </TD>
                 </TR>
               )
             })}
             {!shown && (
               <TR>
-                <TD colSpan={5}>Nobody here.</TD>
+                <TD colSpan={6}>Nobody here.</TD>
               </TR>
             )}
           </TBody>
@@ -407,18 +493,18 @@ export function AudiencePage({
         </div>
       </div>
 
-      {/* Atlas stays on the left, where the conversation was while the audience was built, and
-          the thread goes on from it: what is made is always on the right. */}
+      {/* Atlas is on the right of the audience, as the assistant of the rest of the app is: the
+          thread of the build goes on in it. */}
       {/*
         Opened or closed, the panel does not jump: its place grows from nothing to 440px in 0.35s, the
-        panel slides in from the left edge with it, and the audience gives way at the same pace.
+        panel slides in from the right edge with it, and the audience gives way at the same pace.
       */}
       <div
-        className="order-first flex min-h-0 shrink-0 justify-end overflow-hidden transition-[width] duration-slow ease-enter motion-reduce:transition-none max-[1000px]:hidden"
+        className="flex min-h-0 shrink-0 justify-start overflow-hidden transition-[width] duration-slow ease-enter motion-reduce:transition-none max-[1000px]:hidden"
         style={{ width: a.chat ? 440 : 0 }}
       >
       {panel && (
-      <aside className="bg-background flex min-h-0 w-[440px] shrink-0 flex-col border-r" inert={!a.chat}>
+      <aside className="bg-background flex min-h-0 w-[440px] shrink-0 flex-col border-l" inert={!a.chat}>
         {/* The chat's own header: what this panel is, and the way out. The thread scrolls under
             its line, so nothing is cut off in mid-air and the X does not float over the text. */}
         <header className="flex h-14 shrink-0 items-center gap-2 border-b pr-3 pl-6">
@@ -434,9 +520,12 @@ export function AudiencePage({
         <Thread
           // While the page prepares, Atlas says so; its message about the audience comes with the page.
           msgs={history ? [...history, ...a.dock] : a.dock}
-          think={a.think}
+          // The search for more people is a step, as those of the first build were.
+          think={a.add?.state === "run" ? "Finding people" : a.think}
           className="-mr-2 w-[calc(100%+0.5rem)] pt-5 pr-2"
-        />
+        >
+          {a.add?.state === "ask" && <AddCard a={a} balance={balance} onAct={onAct} />}
+        </Thread>
         <Composer
           field="d"
           value={a.comp}

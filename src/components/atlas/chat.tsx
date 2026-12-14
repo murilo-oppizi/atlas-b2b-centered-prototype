@@ -1,6 +1,7 @@
-import { IconArrowDown, IconArrowUp, IconCheck, IconLoader2, IconPaperclip, IconX } from "@tabler/icons-react"
+import { IconAlertTriangle, IconArrowDown, IconArrowUp, IconCheck, IconLoader2, IconPaperclip, IconPlayerPause, IconX } from "@tabler/icons-react"
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react"
 
+import { MentionButton, MentionList, MentionMirror, WithRefs, namedIn, useMention, type AudienceRef } from "@/components/atlas/mention"
 import { Attachment } from "@/components/ui/attachment"
 import { Bubble } from "@/components/ui/bubble"
 import { Button } from "@/components/ui/button"
@@ -10,9 +11,9 @@ import { MOTION } from "@/lib/motion"
 import { cn } from "@/lib/utils"
 
 /** "target-accounts-q1.csv · 50 rows" is a file name and what it holds. */
-export function FileChip({ file, action, className }: { file: string; action?: React.ReactNode; className?: string }) {
+export function FileChip({ file, action, error, className }: { file: string; action?: React.ReactNode; error?: boolean; className?: string }) {
   const [name, meta] = file.split(" · ")
-  return <Attachment name={name} meta={meta} action={action} className={className} />
+  return <Attachment name={name} meta={meta} action={action} error={error} className={className} />
 }
 
 /*
@@ -131,13 +132,19 @@ function MsgView({ m, onWritten }: { m: Msg; onWritten: () => void }) {
   if (m.k === "u")
     return (
       <Bubble variant="outline" align="end" className="fade-rise" time={time}>
-        {m.text}
-        {m.file && <FileChip file={m.file} />}
+        {/* One box for the whole text: the bubble stacks its children, and a name is part of the sentence. */}
+        <span>
+          <WithRefs text={m.text} refs={m.refs} />
+        </span>
+        {m.file && <FileChip file={m.file} error={m.bad} />}
       </Bubble>
     )
   if (m.k === "done")
     return (
-      <Marker className="fade-rise" icon={m.no ? <IconX /> : <IconCheck />}>
+      <Marker
+        className="fade-rise"
+        icon={m.icon === "pause" ? <IconPlayerPause /> : m.icon === "alert" ? <IconAlertTriangle /> : m.no ? <IconX /> : <IconCheck />}
+      >
         {m.text}
       </Marker>
     )
@@ -159,9 +166,12 @@ export function Thread({
   think,
   children,
   after,
+  closing,
   className,
 }: {
   msgs: Msg[]
+  /** What Atlas says under the card that closes the thread: its last word on the result, and its question, right over the field. */
+  closing?: Msg[]
   /** What closes the thread, under everything else: the card of the step the build is on. */
   after?: React.ReactNode
   /** Atlas is working: true for "Thinking...", or the step it is on, shown as a marker with a spinner. */
@@ -175,7 +185,7 @@ export function Thread({
 
   // Decide, once, how each message that is new to a thread comes in. Safe to run on every
   // render: a message that has its answer is skipped.
-  const fresh = msgs.filter((m) => !LIVE.has(m))
+  const fresh = (closing ? [...msgs, ...closing] : msgs).filter((m) => !LIVE.has(m))
   for (const m of fresh) LIVE.set(m, m.k === "a" && fresh.length <= 2)
 
   // The card that asks for the go waits for the sentence above it to be written.
@@ -237,7 +247,7 @@ export function Thread({
     // What the reader sends themselves is always brought into view.
     if (sent) stick.current = true
     follow()
-  }, [msgs.length, !!think, tail, !!after])
+  }, [msgs.length, !!think, tail, !!after, closing?.length])
 
   // While an answer is written the thread grows a word at a time: follow it.
   useEffect(() => {
@@ -256,7 +266,7 @@ export function Thread({
         stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48
         if (stick.current) setAway(false)
       }}
-      className={cn("quiet-scrollbar flex min-h-0 w-full flex-1 flex-col gap-6 overflow-y-auto pb-5", className)}
+      className={cn("quiet-scrollbar flex min-h-0 w-full flex-1 flex-col gap-6 overflow-y-auto pb-8", className)}
       aria-live="polite"
     >
       {groups.map((g) =>
@@ -286,6 +296,10 @@ export function Thread({
       {think === true && <p className="think-blink text-muted-foreground shrink-0 text-sm">Thinking...</p>}
       {tail && !asking && children}
       {after}
+      {/* Atlas's last word on the result, under the card and right over the field, 24px apart as any two rows are. */}
+      {closing?.map((m) => (
+        <MsgView key={idOf(m)} m={m} onWritten={redraw} />
+      ))}
       {leaving && (
         <div className="card-out" aria-hidden="true">
           {/* A plain box between the two: the card's own padding would keep the row from folding to nothing. */}
@@ -372,10 +386,13 @@ export function Composer({
   onRemoveFile,
   suggestions,
   extra,
+  audiences,
   onAttach,
   onChange,
   onSend,
 }: {
+  /** The audiences that can be named with "@". */
+  audiences?: AudienceRef[]
   /** A small control above the field, before the suggestion: the button that opens the plan. */
   extra?: React.ReactNode
   field: "c" | "d"
@@ -391,12 +408,14 @@ export function Composer({
   onChange: (value: string) => void
   onSend: () => void
 }) {
+  const mention = useMention(value, onChange, audiences)
+  const input = useRef<HTMLInputElement>(null)
+  const named = namedIn(value, audiences)
   return (
     <div className="flex w-full shrink-0 flex-col items-start gap-3">
       {(extra || suggestions?.length) && (
-        // The time of the last message shows in the 20px under the thread: without this room the
-        // buttons would sit right against it.
-        <div className="flex w-full flex-wrap items-center gap-2 pt-3">
+        // The room for the last message's time is the thread's own: 32px under it, whatever comes next.
+        <div className="flex w-full flex-wrap items-center gap-2">
           {extra}
           {suggestions?.map((s) => (
             <Button key={s.label} variant="outline" size="xs" className="fade-rise rounded-full" onClick={s.onClick}>
@@ -407,10 +426,11 @@ export function Composer({
       )}
     <div
       className={cn(
-        "bg-outline-bg border-input flex w-full shrink-0 flex-col gap-2 rounded-md border py-1.5 pr-1.5 pl-3 shadow-xs",
+        "bg-outline-bg border-input relative flex w-full shrink-0 flex-col gap-2 rounded-md border py-1.5 pr-1.5 pl-3 shadow-xs",
         "transition-[border-color,box-shadow] duration-fast focus-within:border-ring focus-within:shadow-[var(--ds-shadow-xs),var(--ds-focus-default)]"
       )}
     >
+      <MentionList m={mention} side="top" />
       {file && (
         <FileChip
           className="mt-0.5"
@@ -425,7 +445,10 @@ export function Composer({
         />
       )}
       <div className="flex items-center gap-1">
+      <div className="relative flex min-w-0 flex-1">
+      {named.length > 0 && <MentionMirror value={value} names={named} field={input} className="flex items-center text-sm whitespace-pre" />}
       <input
+        ref={input}
         type="text"
         data-field={field}
         aria-label="Message to Atlas"
@@ -433,13 +456,16 @@ export function Composer({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={(event) => {
+          if (mention.onKeyDown(event)) return
           if (event.key === "Enter" && !event.nativeEvent.isComposing) {
             event.preventDefault()
             onSend()
           }
         }}
-        className="placeholder:text-muted-foreground h-7 min-w-0 flex-1 bg-transparent text-sm outline-none"
+        className={cn("placeholder:text-muted-foreground relative h-7 min-w-0 flex-1 bg-transparent text-sm outline-none", named.length > 0 && "caret-foreground text-transparent")}
       />
+      </div>
+        {audiences && <MentionButton size="icon-xs" field={field} onClick={mention.start} />}
         {/* On the field's own line: attach a file, in Ghost, then send, both 28px. */}
         {onAttach && <AttachButton size="icon-xs" onPick={onAttach} />}
         <SendButton size="icon-xs" ready={!!value.trim() || !!file} onClick={onSend} />

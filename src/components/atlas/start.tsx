@@ -1,6 +1,10 @@
-import { IconBuilding, IconChartBar, IconTargetArrow, IconX } from "@tabler/icons-react"
+import { IconBuilding, IconChartBar, IconGift, IconTargetArrow, IconX } from "@tabler/icons-react"
+
+import { useRef } from "react"
 
 import { AttachButton, FileChip, SendButton } from "@/components/atlas/chat"
+import { MentionButton, MentionList, MentionMirror, namedIn, useMention, type AudienceRef } from "@/components/atlas/mention"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 
 import { IDEAS } from "@/lib/atlas"
@@ -47,7 +51,14 @@ export function Start({
   onSend,
   onIdea,
   leaving,
+  free = false,
+  audiences,
 }: {
+  /** The audiences that can be named with "@". */
+  audiences?: AudienceRef[]
+  /** The client's first audience with Atlas, which is free: the screen says so. */
+  free?: boolean
+
   /** The first message is sent: all but the field fades, and the field goes on to the conversation. */
   leaving?: boolean
   value: string
@@ -59,19 +70,31 @@ export function Start({
   onIdea: (text: string) => void
 }) {
   const ready = !!value.trim() || !!file
+  const mention = useMention(value, onChange, audiences)
+  const area = useRef<HTMLTextAreaElement>(null)
+  const named = namedIn(value, audiences)
   return (
     <div className="bg-canvas quiet-scrollbar flex min-w-0 flex-1 flex-col items-center overflow-y-auto px-6 pt-12 pb-[9vh]">
       <div className={cn("m-auto w-full max-w-[640px] text-center", leaving && "start-leave")}>
         <Mark />
-        <h1 className="mt-6 text-[32px] leading-10 font-semibold tracking-tight text-balance">Who do you want to reach?</h1>
+        {/* The client's first audience is free: a small badge over the question says so, until it is built. */}
+        {free && (
+          <Badge variant="success" className="mt-6">
+            <IconGift className="size-3" />
+            First audience free
+          </Badge>
+        )}
+        <h1 className={cn("text-[32px] leading-10 font-semibold tracking-tight text-balance", free ? "mt-3" : "mt-6")}>Who do you want to reach?</h1>
         <p className="text-muted-foreground mx-auto mt-2 max-w-[470px] text-base">
-          Describe the companies and the people. You review the plan and the tokens before anything runs.
+          {free
+            ? "Describe the companies and the people. You review the plan before anything runs."
+            : "Describe the companies and the people. You review the plan and the tokens before anything runs."}
         </p>
 
         <div
           data-start-field
           className={cn(
-            "bg-outline-bg border-input mt-8 rounded-lg border text-left shadow-sm",
+            "bg-outline-bg border-input relative mt-8 rounded-lg border text-left shadow-sm",
             "transition-[border-color,box-shadow] duration-fast focus-within:border-ring focus-within:shadow-[var(--ds-shadow-sm),var(--ds-focus-default)]"
           )}
         >
@@ -87,7 +110,10 @@ export function Start({
               />
             </div>
           )}
+          <div className="relative">
+          {named.length > 0 && <MentionMirror value={value} names={named} field={area} className="px-4 pt-4 pb-1 text-base break-words whitespace-pre-wrap" />}
           <textarea
+            ref={area}
             data-field="c"
             rows={2}
             aria-label="Describe the people you want to reach"
@@ -95,15 +121,22 @@ export function Start({
             value={value}
             onChange={(event) => onChange(event.target.value)}
             onKeyDown={(event) => {
+              if (mention.onKeyDown(event)) return
               if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
                 event.preventDefault()
                 onSend()
               }
             }}
-            className="placeholder:text-muted-foreground block min-h-[88px] w-full resize-none bg-transparent px-4 pt-4 pb-1 text-base outline-none"
+            className={cn(
+              "placeholder:text-muted-foreground relative block min-h-[88px] w-full resize-none bg-transparent px-4 pt-4 pb-1 text-base outline-none",
+              named.length > 0 && "caret-foreground text-transparent"
+            )}
           />
+          </div>
+          <MentionList m={mention} side="bottom" />
           {/* Attach a file, in Ghost, then send: the same size, on one line. */}
           <div className="flex items-center justify-end gap-1 p-2">
+            {audiences && <MentionButton size="icon-sm" field="c" onClick={mention.start} />}
             <AttachButton size="icon-sm" onPick={onAttach} />
             <SendButton size="icon-sm" ready={ready} onClick={onSend} />
           </div>

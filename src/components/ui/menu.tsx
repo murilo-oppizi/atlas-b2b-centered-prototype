@@ -57,6 +57,16 @@ export function MenuItem({
   )
 }
 
+/** A group of items under its label: the label is small and muted, and names the group to a screen reader. */
+export function MenuGroup({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <MenuPrimitive.Group>
+      <MenuPrimitive.GroupLabel className="text-muted-foreground px-2 py-1.5 text-xs font-medium select-none">{label}</MenuPrimitive.GroupLabel>
+      {children}
+    </MenuPrimitive.Group>
+  )
+}
+
 /** MenuSeparator: a 1px line in interaction/border, edge to edge of the menu. */
 export function MenuSeparator() {
   return <div role="separator" className="bg-border -mx-1 my-1 h-px" />

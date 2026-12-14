@@ -1,4 +1,4 @@
-import { IconFileTypeCsv } from "@tabler/icons-react"
+import { IconFileAlert, IconFileTypeCsv } from "@tabler/icons-react"
 
 import { cn } from "@/lib/utils"
 
@@ -10,10 +10,13 @@ export function Attachment({
   name,
   meta,
   action,
+  error,
   className,
 }: {
   name: string
   meta?: string
+  /** The file could not be used: its line says why, in the destructive colour. */
+  error?: boolean
   action?: React.ReactNode
   className?: string
 }) {
@@ -28,12 +31,12 @@ export function Attachment({
         className
       )}
     >
-      <span className="bg-muted flex size-7 shrink-0 items-center justify-center rounded-md">
-        <IconFileTypeCsv className="size-3.5" />
+      <span className={cn("flex size-7 shrink-0 items-center justify-center rounded-md", error ? "bg-destructive-10 text-destructive" : "bg-muted")}>
+        {error ? <IconFileAlert className="size-3.5" /> : <IconFileTypeCsv className="size-3.5" />}
       </span>
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="truncate text-xs font-medium">{name}</span>
-        {meta && <span className="text-muted-foreground text-xs">{meta}</span>}
+        {meta && <span className={cn("text-xs", error ? "text-destructive" : "text-muted-foreground")}>{meta}</span>}
       </span>
       {action}
     </div>
