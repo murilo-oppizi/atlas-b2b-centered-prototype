@@ -10,7 +10,19 @@ export type ScenarioKey = "full" | "vp"
 
 export const SC: Record<
   ScenarioKey,
-  { n: number; home: number; out: number; est: string; tok: number; lvl: string; words: string }
+  {
+    n: number
+    home: number
+    out: number
+    est: string
+    tok: number
+    lvl: string
+    words: string
+    /** Where the audience is: how many cities it is spread over, and the one with the most people. */
+    cities: number
+    top: string
+    topN: number
+  }
 > = {
   full: {
     n: 612,
@@ -20,6 +32,9 @@ export const SC: Record<
     tok: 620,
     lvl: "Director, VP, C-level",
     words: "from director to C-level",
+    cities: 38,
+    top: "New York",
+    topN: 86,
   },
   vp: {
     n: 258,
@@ -29,6 +44,9 @@ export const SC: Record<
     tok: 260,
     lvl: "VP, C-level",
     words: "VPs and C-level",
+    cities: 31,
+    top: "New York",
+    topN: 39,
   },
 }
 
@@ -145,12 +163,15 @@ const TALK: { pre: string; file?: string; say: Msg | null; got: number }[] = [
   // The last question is where the letters go: the client decides it here, before anything is
   // built. JP's conversation does not ask; it states "home, otherwise office" in the plan and
   // leaves the choice to the audience page.
-  { pre: "Send it to their office.", say: null, got: 5 },
+  { pre: "Home, otherwise office.", say: null, got: 5 },
 ]
 /** The conversation is over, and the plan complete, after this many answers. */
 const END = TALK.length
-/** The other answer to the last question, offered as a button above the field. */
-export const HOME_ONLY = "Leave them out: home only."
+/** The two answers to the last question, offered as buttons above the field: the field stays empty. */
+export const HOME_OR_OFFICE = TALK[END - 1].pre
+export const HOME_ONLY = "Home only."
+/** What waits in the field before answer n. The last question is answered with a button, so nothing. */
+const pre = (n: number) => (n < END - 1 ? TALK[n].pre : "")
 const isHomeOnly = (t: string) => /home only|only (at |to )?(their )?homes?|leave (them|that|those)|no letter|skip/i.test(t)
 
 export const IDEAS: { icon: "target" | "chart" | "building"; text: string }[] = [
@@ -159,19 +180,12 @@ export const IDEAS: { icon: "target" | "chart" | "building"; text: string }[] = 
   { icon: "building", text: "Brand teams at retailers opening new stores" },
 ]
 
-function recap(sc: ScenarioKey, mode: Mode = "both"): Msg {
-  const s = SC[sc]
-  const lead =
-    sc === "full"
-      ? "Here is the plan: I find the marketing, brand, communications and growth people, "
-      : "Changed. The plan is now: the marketing, brand, communications and growth people, "
+/** The plan itself is in the card that follows: Atlas only introduces it, and does not say it a second time. */
+function recap(sc: ScenarioKey, _mode: Mode = "both"): Msg {
   return A(
-    lead +
-      s.words +
-      ", at your 50 companies in the United States; I expect " +
-      s.est +
-      ". Then I match each person to a home address. The letter goes home only when we are certain of the address; " +
-      (mode === "home" ? "otherwise that person gets no letter." : "otherwise it goes to the office.")
+    sc === "full"
+      ? "Here is the plan. Check it, then build it or tell me what to change."
+      : "Changed. Here is the new plan."
   )
 }
 
@@ -196,7 +210,6 @@ export type Client = {
   prog: number
   /** The matching has ended and the squares are sorting themselves, just before the audience shows. */
   sort: boolean
-  told: boolean
   none: boolean
   /** A list of companies was sent before Atlas asked for one: it does not ask. */
   list: boolean
@@ -216,7 +229,8 @@ export type Audience = {
   mode: Mode
   q: string
   lvl: Level
-  show: number
+  /** The page of the table, from 1. */
+  page: number
   name: string
   tok: number
   think: boolean
@@ -241,7 +255,7 @@ export type Modal = null | "camp" | "camp2" | "tokens"
 export type State = { acc: number; modal: Modal; au: Audience | null; c: Client }
 
 export function freshClient(): Client {
-  return { page: "atlas", q: 0, got: 0, msgs: [], think: false, comp: "", file: null, sc: "full", perm: false, phase: "chat", tokens: 4820, tok0: 4820, prog: 0, sort: false, told: false, none: false, list: false, mode: "both" }
+  return { page: "atlas", q: 0, got: 0, msgs: [], think: false, comp: "", file: null, sc: "full", perm: false, phase: "chat", tokens: 4820, tok0: 4820, prog: 0, sort: false, none: false, list: false, mode: "both" }
 }
 
 export function fresh(): State {
@@ -250,7 +264,9 @@ export function fresh(): State {
 
 /* ---------- the plan beside the conversation ---------- */
 
-export const STEPS = ["Describe", "Find people", "Match homes", "Your audience"]
+/** Three moments for the client: agree the plan, wait while it builds, get the audience. Finding the
+ *  people and matching their homes are two phases of the one wait, shown in the Build card. */
+export const STEPS = ["Plan", "Build", "Your audience"]
 
 /** A row of the plan: its label, its value ("…" while not known), and a quieter note after the value. */
 export type PlanRow = [label: string, value: string, note?: string]
@@ -410,11 +426,12 @@ function newAud(sc: ScenarioKey, mode: Mode = "both"): Audience {
   const s = SC[sc]
   const office = s.n - s.home - s.out
   return {
-    sc, view: sc, comm: false, rm: {}, pick: {}, mode, q: "", lvl: "all", show: 12, name: NAME0, tok: s.n,
+    sc, view: sc, comm: false, rm: {}, pick: {}, mode, q: "", lvl: "all", page: 1, name: NAME0, tok: s.n,
     think: false, sent: false, tried: false, err: false, undo: null, saved: true, boot: false, file: null, chat: false, comp: "Remove the communications people.",
     dock: [
       A([
-        "Your audience is ready: " + s.n + " people at 50 companies. " + s.home + " get the letter at home" + (mode === "home" ? "; the other " + (office + s.out) + " get no letter, as you asked." : ", " + office + " at the office, and " + s.out + " get no letter."),
+        "Your audience is ready: " + s.n + " people at 50 companies. " + s.home + " get the letter at home" + (mode === "home" ? "; the other " + (office + s.out) + " get no letter, as you asked." : ", " + office + " at the office, and " + s.out + " get no letter.") +
+          (s.home / s.n >= 0.3 ? " A " + Math.round((100 * s.home) / s.n) + "% home match is a good result: anything from 30% is." : ""),
         "It is saved in Audiences. Want to change it? Do it in the list, or tell me.",
       ]),
     ],
@@ -446,6 +463,9 @@ export function letters(a: Audience) {
   const k = counts(a)
   return a.mode === "home" ? k.home : k.n - k.out
 }
+
+/** How many people a page of the table holds. */
+export const PAGE_SIZE = 12
 
 export function listOf(a: Audience) {
   const q = a.q.trim().toLowerCase()
@@ -492,7 +512,7 @@ function audSay(u: Audience, t: string) {
     u.comp = "Remove the communications people."
     return
   }
-  u.show = 12
+  u.page = 1
   const q = counts(u)
   // With homes only, the people matched at their office get no letter either.
   const split = u.mode === "home" ? q.home + " get the letter at home, " + (q.off + q.out) + " get none" : q.home + " at home, " + q.off + " at the office, " + q.out + " without a letter"
@@ -546,7 +566,7 @@ function talkTo(st: State, n: number) {
     c.msgs.push(say ? { ...say } : recap("full"))
   }
   c.q = n
-  c.comp = n < END ? TALK[n].pre : ""
+  c.comp = pre(n)
   c.file = n < END ? TALK[n].file || null : null
   c.perm = n >= END
 }
@@ -562,26 +582,12 @@ function started(st: State) {
   )
 }
 
-/**
- * The steps of the build are told in the conversation too: a marker when everyone is found,
- * another when the homes are matched. Each is written once.
- */
-function mark(c: Client, text: string) {
-  if (!c.msgs.some((m) => m.k === "done" && m.text === text)) c.msgs.push({ k: "done", text })
-}
-
-function markFound(c: Client) {
-  const n = SC[c.sc].n
-  mark(c, "Found " + n + " people at 50 companies")
-}
-
 /** What Atlas is doing right now, for the line under the conversation while it builds. */
 export function buildTxt(c: Client) {
   const q = progOf(c.sc, c.prog)
   if (c.sort) return "Preparing your audience"
-  return q.find
-    ? "Finding people · " + q.co + " of 50 companies"
-    : "Matching homes · " + q.done + " of " + SC[c.sc].n + " checked"
+  // The counts are in the Build card right under this line: here only which phase it is.
+  return q.find ? "Finding people" : "Matching homes"
 }
 
 /**
@@ -590,8 +596,6 @@ export function buildTxt(c: Client) {
  */
 function ready(st: State, open = true) {
   const c = st.c
-  markFound(c)
-  mark(c, "Homes matched · " + SC[c.sc].home + " of " + SC[c.sc].n + " at home")
   c.phase = "done"
   c.prog = 1
   c.tokens = c.tok0 - SC[c.sc].n
@@ -615,7 +619,6 @@ export function at(key: Jump, old: State): State {
     talkTo(st, END)
     started(st)
     c.prog = 0.66
-    markFound(c)
   }
   if (key === "prep") {
     // The end of the build, held so it can be looked at: the "Next" button of the strip shows the audience.
@@ -623,8 +626,6 @@ export function at(key: Jump, old: State): State {
     started(st)
     c.prog = 1
     c.sort = true
-    markFound(c)
-    mark(c, "Homes matched · " + SC[c.sc].home + " of " + SC[c.sc].n + " at home")
   }
   if (key === "ready") {
     talkTo(st, END)
@@ -663,6 +664,7 @@ export function nextOf(st: State): [string, string] | null {
   if (c.phase === "building") return ["skip", c.sort ? "Finish preparing" : "Skip the wait"]
   if (c.phase === "done" && c.page === "atlas" && st.au) return ["open", "Go to the audience"]
   if (c.perm) return c.tokens < SC[c.sc].tok ? ["tokens", "Buy tokens"] : ["allow", "Build"]
+  if (c.phase === "chat" && c.q === END - 1 && !c.comp) return ["answer:" + HOME_OR_OFFICE, "Pick “Home, otherwise office”"]
   return ["send:c", "Send the message"]
 }
 
@@ -736,11 +738,9 @@ export class Atlas {
         return
       }
       c.prog = Math.min(1, c.prog + dt / 38)
-      if (c.prog >= 0.3) markFound(c)
       if (c.prog >= 1 && !c.sort) {
         // Everyone is checked: the squares sort themselves by answer, and then the audience shows.
         c.sort = true
-        mark(c, "Homes matched · " + SC[c.sc].home + " of " + SC[c.sc].n + " at home")
         const st = this.st
         this.later(SORT_MS, () => {
           if (this.st !== st || c.phase !== "building") return
@@ -769,7 +769,7 @@ export class Atlas {
   setSearch(v: string) {
     if (!this.st.au) return
     this.st.au.q = v
-    this.st.au.show = 12
+    this.st.au.page = 1
     this.host.draw()
   }
 
@@ -797,7 +797,7 @@ export class Atlas {
     }
   }
 
-  act(action: string) {
+  act(action: string): void {
     const st = this.st
     const c = st.c
     const i = action.indexOf(":")
@@ -855,6 +855,11 @@ export class Atlas {
     if (a === "close") {
       st.modal = null
       return draw()
+    }
+    if (a === "answer") {
+      // A ready answer, picked from the buttons above the field: it is sent as it is.
+      c.comp = v
+      return this.act("send:c")
     }
     if (a === "fill") {
       c.comp = v
@@ -919,17 +924,25 @@ export class Atlas {
       u.saved = false
       return draw()
     }
-    if (a === "more") {
-      u.show += 12
+    if (a === "goto") {
+      u.page = Math.max(1, Number(v) || 1)
       return draw()
     }
     if (a === "lvl") {
       u.lvl = v as Level
-      u.show = 12
+      u.page = 1
       return draw()
     }
     if (a === "pick") {
       u.pick[v] = !u.pick[v]
+      return draw()
+    }
+    if (a === "pickall") {
+      // The checkbox of the table's header: everyone in the list as it is filtered, shown or not.
+      // With all of them selected already, it clears them.
+      const names = listOf(u).map((p) => p.n)
+      const all = names.length > 0 && names.every((n) => u.pick[n])
+      for (const n of names) u.pick[n] = !all
       return draw()
     }
     if (a === "unpick") {
@@ -1051,7 +1064,7 @@ export class Atlas {
         c.got = END - 1
         c.q = END - 1
         c.msgs.push(A("I found 50 software companies of that size in the United States; they are in the plan. " + ASK_LETTERS))
-        c.comp = TALK[END - 1].pre
+        c.comp = ""
         return
       }
       const s = TALK[c.q]
@@ -1068,10 +1081,6 @@ export class Atlas {
         return
       }
       c.got = s.got
-      if (t !== s.pre && t !== HOME_ONLY && !c.told && !IDEAS.some((x) => x.text === t)) {
-        c.told = true
-        c.msgs.push({ k: "n", text: "Prototype: whatever you type, the conversation follows one example." })
-      }
       // A copy each time: the thread tells its messages apart by their object.
       const say: Msg = s.say ? { ...s.say } : recap("full", c.mode)
       // With a list on the first message, Atlas says it has it.
@@ -1079,7 +1088,7 @@ export class Atlas {
       c.msgs.push(say)
       c.q++
       if (c.q < END) {
-        c.comp = TALK[c.q].pre
+        c.comp = pre(c.q)
         c.file = TALK[c.q].file || null
       } else c.perm = true
     })

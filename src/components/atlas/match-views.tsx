@@ -218,3 +218,49 @@ export function Matching({
     </div>
   )
 }
+
+/*
+ * The matching as a bar with divisions: the bar is everyone found, and it fills in three parts as
+ * people are checked: home, then office, then no address. What is left of the track is who is
+ * still to check. `MatchKeys` is its legend, in one line.
+ */
+function tally(cells: Cell[], done: number) {
+  const t = { h: 0, o: 0, x: 0 }
+  for (let i = 0; i < done; i++) t[cells[i]]++
+  return t
+}
+
+export function MatchBar({ cells, done, label }: { cells: Cell[]; done: number; label: string }) {
+  const all = cells.length
+  const t = tally(cells, done)
+  return (
+    <div
+      role="progressbar"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={all ? Math.round((100 * done) / all) : 0}
+      className="bg-muted flex h-2 w-full gap-0.5 overflow-hidden rounded-full"
+    >
+      {/* No width transition: the counts arrive on every frame, as in Progress. */}
+      {KINDS.map(({ k }) => (t[k] > 0 ? <i key={k} className={"match-part " + k} style={{ width: (100 * t[k]) / all + "%" }} /> : null))}
+    </div>
+  )
+}
+
+/** The three answers with their counts, in one line; their shares are said once everyone is checked. */
+export function MatchKeys({ cells, done }: { cells: Cell[]; done: number }) {
+  const t = tally(cells, done)
+  const finished = done >= cells.length
+  return (
+    <ul className="text-muted-foreground flex min-w-0 flex-wrap gap-x-4 gap-y-1 text-xs tabular-nums">
+      {KINDS.map(({ k }, i) => (
+        <li key={k} className="flex items-center gap-1.5">
+          <i className={"match-key " + k} />
+          {["Home", "Office only", "No address"][i]} <span className="text-foreground font-medium">{num(t[k])}</span>
+          {finished && done > 0 && <span>· {pct(t[k], done)}</span>}
+        </li>
+      ))}
+    </ul>
+  )
+}

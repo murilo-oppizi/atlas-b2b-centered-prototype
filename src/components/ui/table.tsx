@@ -1,8 +1,8 @@
 import { cn } from "@/lib/utils"
 
 /*
- * Table from the library: a 1px border with an 8px radius and no fill, a 40px header row on
- * neutral/muted, 52px rows separated by 1px lines, 8px of horizontal padding in every cell.
+ * Table from the library: a 1px border with an 8px radius, a 40px header row on neutral/muted,
+ * 52px rows on the card surface (white on the grey page) separated by 1px lines, 8px of horizontal padding in every cell.
  * A hovered row is filled with neutral/muted. The library has no selected row; a ticked row
  * keeps the hover fill, beside its ticked checkbox.
  */
@@ -27,7 +27,7 @@ export function THead({ children }: { children: React.ReactNode }) {
 }
 
 export function TBody({ children }: { children: React.ReactNode }) {
-  return <tbody className="[&>tr:last-child]:border-b-0">{children}</tbody>
+  return <tbody className="bg-card [&>tr:last-child]:border-b-0">{children}</tbody>
 }
 
 export function TR({

@@ -9,14 +9,17 @@ import {
   IconMapPin,
   IconUsers,
   IconX,
+  IconThumbUp,
+  IconCircleCheckFilled,
 } from "@tabler/icons-react"
 
-import { COMPANIES, SC, STEPS, counts, findTxt, foundAt, letters, matchTxt, num, order, progOf, type Audience, type Client, type PlanRow } from "@/lib/atlas"
-import { Button } from "@/components/ui/button"
+import { COMPANIES, SC, STEPS, counts, findTxt, foundAt, matchTxt, num, order, progOf, type Audience, type Client, type PlanRow } from "@/lib/atlas"
+import { Button, LinkButton } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
+import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
 
-import { Matching } from "./match-views"
+import { MatchBar, MatchKeys } from "./match-views"
 import { Num } from "./num"
 
 type StepState = "done" | "current" | "next"
@@ -100,6 +103,7 @@ function Side({
   onView,
   title,
   hint,
+  aside,
   children,
   mode,
   onClose,
@@ -112,6 +116,8 @@ function Side({
   onClose?: () => void
   title: string
   hint: React.ReactNode
+  /** A quiet figure at the right of the header. */
+  aside?: string
   children: React.ReactNode
 }) {
   /*
@@ -120,19 +126,20 @@ function Side({
     library's Card: they belong to what is under them and are not left above it.
   */
   const card = (
-    <section key={view} className="blur-in bg-card rounded-xl border shadow-sm">
-      <header className="flex items-start gap-2 border-b px-4 py-3">
+    <section key={view} className={cn("blur-in", mode === "inline" && "bg-card rounded-xl border shadow-sm")}>
+      <header className={cn("flex items-start gap-2 border-b", mode === "inline" ? "px-5 py-4" : "px-6 py-4")}>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <PanelTitle>{title}</PanelTitle>
           <p className="text-muted-foreground text-xs text-pretty">{hint}</p>
         </div>
+        {aside && <p className="text-muted-foreground shrink-0 text-xs tabular-nums">{aside}</p>}
         {onClose && (
           <Button variant="ghost" size="icon-xs" className="-mt-0.5 -mr-1.5" aria-label="Close the plan" onClick={onClose}>
             <IconX />
           </Button>
         )}
       </header>
-      <dl className="px-4 py-2">{children}</dl>
+      <dl className={mode === "inline" ? "px-5 py-3" : "px-6 py-3"}>{children}</dl>
     </section>
   )
   if (mode === "inline") {
@@ -146,7 +153,7 @@ function Side({
   }
   return (
     // Beside the conversation, only while it is asked for. On a narrow window it lies over the page.
-    <aside className="fade-in bg-background quiet-scrollbar w-[400px] shrink-0 overflow-y-auto border-l p-6 max-[1000px]:absolute max-[1000px]:inset-y-0 max-[1000px]:right-0 max-[1000px]:z-20 max-[1000px]:w-[min(400px,100%)] max-[1000px]:shadow-lg">
+    <aside data-plan-panel className="fade-in bg-background quiet-scrollbar w-[400px] shrink-0 overflow-y-auto border-l max-[1000px]:absolute max-[1000px]:inset-y-0 max-[1000px]:right-0 max-[1000px]:z-20 max-[1000px]:w-[min(400px,100%)] max-[1000px]:shadow-lg">
       {card}
     </aside>
   )
@@ -275,22 +282,6 @@ function PlanRows({ rows }: { rows: PlanRow[] }) {
   )
 }
 
-/**
- * The head of a progress row: the number that is growing, what it counts, and on the right, smaller,
- * how far along that is. One fact each, so nothing has to be strung together with dots.
- */
-function Count({ value, unit, aside }: { value: string; unit: string; aside: string }) {
-  return (
-    <span className="flex items-baseline justify-between gap-3">
-      <span className="min-w-0">
-        <span className="text-foreground font-medium tabular-nums">{value}</span>{" "}
-        <span className="text-muted-foreground font-normal">{unit}</span>
-      </span>
-      <span className="text-muted-foreground shrink-0 font-normal tabular-nums">{aside}</span>
-    </span>
-  )
-}
-
 /*
  * The text of these cards, kept to three sizes:
  *   text-sm   every line of content: a label in grey, its value in medium weight, a note in grey beside it;
@@ -298,38 +289,155 @@ function Count({ value, unit, aside }: { value: string; unit: string; aside: str
  *   text-2xl  a figure, in semibold.
  */
 
-/** A figure of the finished build: a grey label, the number large, and a quiet note under it. */
-function Figure({ label, value, note }: { label: string; value: React.ReactNode; note: string }) {
+/** The 50 companies with what each one gave, in a box of a fixed height that scrolls. */
+function CompanyList({ sc }: { sc: Client["sc"] }) {
   return (
-    <div className="flex min-w-0 flex-col px-4 first:pl-0 last:pr-0">
-      {/* No icon here: the label has a third of the card, and the icons stay with the rows of the plan. */}
-      <dt className="text-muted-foreground truncate text-sm">{label}</dt>
-      <dd className="mt-1 text-2xl leading-8 font-semibold tracking-tight tabular-nums">{value}</dd>
-      <dd className="text-muted-foreground truncate text-xs">{note}</dd>
+    <ul className="quiet-scrollbar fade-rise -mr-2 flex h-[180px] flex-col overflow-y-auto border-t py-2 pr-2 text-sm" aria-label="Companies searched" tabIndex={0}>
+      {COMPANIES.map((name, i) => (
+        <li key={name} className="flex h-8 shrink-0 items-center gap-2">
+          <IconCheck className="text-success-solid size-4 shrink-0" />
+          <span className="min-w-0 flex-1 truncate">{name}</span>
+          <span className="text-muted-foreground shrink-0 tabular-nums">{foundAt(sc, i)} people</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+type StageInfo = {
+  state: "done" | "now" | "next"
+  /** The stage's figure, large. Not known yet: a dash. */
+  value?: string
+  unit: string
+  good?: boolean
+  foot: string
+  /** What the stage is doing this second, at the right of its foot. */
+  now?: string
+  bar: React.ReactNode
+}
+
+/**
+ * A stage of the build as a panel of its own inside the card: its mark and name, its figure large,
+ * its bar, and a line under the bar. The two stand side by side, so the build reads left to right,
+ * and each one keeps its place and its size from the first second to the end.
+ */
+function Stage({ n, name, s, action }: { n: number; name: string; s: StageInfo; action?: React.ReactNode }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-3 rounded-lg border p-4" aria-current={s.state === "now" ? "step" : undefined}>
+      <div className="flex h-5 items-center gap-2 text-sm">
+        <span className="flex size-4 shrink-0 items-center justify-center">
+          {s.state === "done" ? (
+            <IconCircleCheckFilled className="text-success-solid size-4" />
+          ) : s.state === "now" ? (
+            <IconLoader2 className="text-primary size-4 animate-spin motion-reduce:animate-none" />
+          ) : (
+            <span className="text-muted-foreground inset-ring-border flex size-4 items-center justify-center rounded-full text-[10px] font-medium inset-ring">{n}</span>
+          )}
+        </span>
+        <span className={cn("font-medium", s.state === "next" && "text-muted-foreground")}>{name}</span>
+        {s.state === "next" && (
+          <Badge variant="outline" className="ml-auto">
+            Up next
+          </Badge>
+        )}
+      </div>
+      <p className="flex h-9 items-baseline gap-2">
+        <span className={cn("text-3xl leading-9 font-semibold tracking-tight tabular-nums", !s.value && "text-muted-foreground font-normal")}>{s.value ?? "–"}</span>
+        <span className="text-muted-foreground truncate text-sm">{s.unit}</span>
+        {s.good && (
+          <Badge variant="success">
+            <IconThumbUp className="size-3" />
+            Good
+          </Badge>
+        )}
+      </p>
+      {s.bar}
+      <div className="text-muted-foreground flex h-5 items-center justify-between gap-3 text-xs tabular-nums">
+        <span className="shrink-0">{s.foot}</span>
+        {action ?? (s.now && (
+          <span className="min-w-0 truncate" role="status">
+            {s.now}
+          </span>
+        ))}
+      </div>
     </div>
   )
 }
+
+/**
+ * The Build card under its header: the two stages side by side, then the legend of the matching
+ * bar. The companies searched open under them, across the card, from the first stage's foot.
+ */
+function BuildBody({ sc, find, match, keys }: { sc: Client["sc"]; find: StageInfo; match: StageInfo; keys: React.ReactNode }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="flex flex-col gap-4 py-2">
+      <div className="grid grid-cols-2 gap-3 max-[560px]:grid-cols-1">
+        <Stage
+          n={1}
+          name="Find people"
+          s={find}
+          action={
+            find.state === "done" ? (
+              <LinkButton className="shrink-0 text-xs" aria-expanded={open} onClick={() => setOpen(!open)}>
+                {open ? "Hide companies" : "Show companies"}
+              </LinkButton>
+            ) : undefined
+          }
+        />
+        <Stage n={2} name="Match homes" s={match} />
+      </div>
+      {keys}
+      {open && find.state === "done" && <CompanyList sc={sc} />}
+    </div>
+  )
+}
+
+/** From this share of people matched to a home address, the match is a good one. */
+export const GOOD_MATCH = 0.3
 
 /** The builds whose result has been counted up once already: a card opened again shows its figures still. */
 const COUNTED = new WeakSet<Client>()
 
 /**
- * What the build gave, as three figures side by side with a line between them: the numbers lead.
- * This is where the client first learns them, so here they count up, one after the other, once.
+ * A figure of the finished audience in a panel of its own, as the stages of the build are:
+ * what it counts, the number large, and a line under it.
  */
-function Result({ c, n }: { c: Client; n: number }) {
+function Tile({ label, value, note, good }: { label: string; value: React.ReactNode; note: string; good?: boolean }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-2 rounded-lg border p-4">
+      <dt className="text-muted-foreground truncate text-sm">{label}</dt>
+      <dd className="flex h-9 items-baseline gap-2">
+        <span className="text-3xl leading-9 font-semibold tracking-tight tabular-nums">{value}</span>
+        {good && (
+          <Badge variant="success">
+            <IconThumbUp className="size-3" />
+            Good
+          </Badge>
+        )}
+      </dd>
+      <dd className="text-muted-foreground truncate text-xs tabular-nums">{note}</dd>
+    </div>
+  )
+}
+
+/**
+ * What the audience holds, as three panels side by side: who is in it, how many were matched to a
+ * home, and where they are. This is where the client first learns them, so here they
+ * count up, one after the other, once.
+ */
+function Result({ c, n, home }: { c: Client; n: number; home: number }) {
   const [intro] = useState(() => !COUNTED.has(c))
   useEffect(() => void COUNTED.add(c), [c])
-  const home = SC[c.sc].home
+  const good = n > 0 && home / n >= GOOD_MATCH
+  const s = SC[c.sc]
   return (
-    <div className="grid grid-cols-3 divide-x py-3">
-      <Figure label="People found" value={<Num value={n} intro={intro} delay={250} />} note="at 50 companies" />
-      <Figure
-        label="Home match"
-        value={<Num value={Math.round((100 * home) / n)} suffix="%" intro={intro} delay={370} />}
-        note={num(home) + " people"}
-      />
-      <Figure label="Tokens used" value={<Num value={n} intro={intro} delay={490} />} note="1 per person found" />
+    <div className="grid grid-cols-3 gap-3 max-[560px]:grid-cols-1">
+      <Tile label="People" value={<Num value={n} intro={intro} delay={250} />} note={"50 companies · ~" + Math.round(n / 50) + " each"} />
+      {/* A client has nothing to compare a third with: 30% or more is a good match, and the card says so. */}
+      <Tile label="Home match" value={<Num value={n ? Math.round((100 * home) / n) : 0} suffix="%" intro={intro} delay={370} />} good={good} note={num(home) + " of " + num(n) + " people"} />
+      {/* Where they are: a letter is a thing sent to a place, and the client thinks of the audience on a map. */}
+      <Tile label="Cities" value={<Num value={s.cities} intro={intro} delay={490} />} note={"most in " + s.top + " · " + Math.round((100 * s.topN) / s.n) + "%"} />
     </div>
   )
 }
@@ -363,15 +471,15 @@ export function SidePanel({
   const q = progOf(c.sc, c.prog)
   const cells = order(c.sc)
   const n = SC[c.sc].n
-  // Where the build is. The squares sort themselves at the end of the matching: still its step.
-  const at = c.phase === "chat" ? 0 : au ? 3 : q.find ? 1 : 2
+  // Where the build is. Finding people and matching homes are one step: Build.
+  const at = c.phase === "chat" ? 0 : au ? 2 : 1
   // The card shows the step the build is on, unless another was clicked; when the build moves on, it follows again.
   const [pick, setPick] = useState<{ at: number; view: number | null }>({ at, view: null })
   if (pick.at !== at) setPick({ at, view: null })
   const view = pick.at === at && pick.view !== null ? pick.view : at
   const side = {
     // Everything is checked once the audience is there.
-    step: au ? 4 : at,
+    step: au ? 3 : at,
     view,
     mode,
     onClose,
@@ -387,103 +495,74 @@ export function SidePanel({
   }
 
   if (view === 1) {
-    return (
-      <Side {...side} title="Find people" hint={q.find ? "Searching for the people described in your plan." : "All 50 companies are searched."}>
-        {/*
-          The companies lead: there are 50 of them, known from the start, so the bar under the figures
-          measures them. How many people each one gives is not known before: the people are a running count.
-        */}
-        <div className="grid grid-cols-3 divide-x py-3">
-          <Figure label="Companies" value={String(q.co)} note="of 50 searched" />
-          <Figure label="People found" value={num(q.found)} note={q.find ? "so far" : "at 50 companies"} />
-          <Figure label="Tokens used" value={num(q.found)} note="1 per person found" />
-        </div>
-        {/* The search is the first 30% of the build. */}
-        <div className="pb-3">
-          <Progress value={Math.min(100, (100 * c.prog) / 0.3)} aria-label={findTxt(c.sc, c.prog)} />
-        </div>
-        <div role="presentation" className="border-t" />
-        {/*
-          The search as it happens: the company being searched on top, and under it every one already
-          searched with what it gave, the latest first. The list has a fixed height and scrolls; it ends
-          on half a row, so it is seen that there is more.
-        */}
-        <ul
-          className="quiet-scrollbar -mr-2 flex h-[180px] flex-col overflow-y-auto py-2 pr-2 text-sm"
-          aria-label="Companies searched"
-          tabIndex={0}
-        >
-          {Array.from({ length: Math.min(q.co, 49) + 1 }, (_, k) => Math.min(q.co, 49) - k)
-            .map((i) => (
-              <li key={i} className="row-fade flex h-8 shrink-0 items-center gap-2">
-                {i === q.co ? (
-                  <IconLoader2 className="text-muted-foreground size-4 shrink-0 animate-spin motion-reduce:animate-none" />
-                ) : (
-                  <IconCheck className="text-success-solid size-4 shrink-0" />
-                )}
-                <span className={cn("min-w-0 flex-1 truncate", i === q.co && "text-muted-foreground")}>{COMPANIES[i]}</span>
-                <span className="text-muted-foreground shrink-0 tabular-nums">
-                  {i === q.co ? "Searching" : foundAt(c.sc, i) + " people"}
-                </span>
-              </li>
-            ))}
-        </ul>
-      </Side>
-    )
-  }
-
-  if (view === 2) {
+    const checked = q.done >= n
+    const share = q.done ? Math.round((100 * q.home) / q.done) : 0
     return (
       <Side
         {...side}
-        title="Match homes"
+        title={au ? "Audience built" : "Building your audience"}
+        aside={num(q.found) + " tokens used"}
         hint={
           au ? (
-            "Everyone is checked. Each square is a person."
+            "Everyone is found and checked."
           ) : c.sort ? (
             // The last moment of the build: nothing else changes, this line has a light passing over it.
             <span className="text-shimmer" role="status">
               Preparing your audience
             </span>
+          ) : q.find ? (
+            "Finding the people in your plan."
           ) : (
-            "Looking for a home address for each person. Each square is a person."
+            "Checking each person\u2019s address."
           )
         }
       >
-        <div className="py-2 text-sm">
-          <Count value={num(q.done)} unit="people checked" aside={Math.round((100 * q.done) / n) + "% of " + num(n)} />
-          {/* The grid: a square takes its colour when its person is checked; at the end they gather in blocks. */}
-          <Matching cells={cells} found={q.found} done={q.done} sorted={c.sort} label={matchTxt(c.sc, c.prog)} />
-        </div>
+        <BuildBody
+          sc={c.sc}
+          find={{
+            state: q.find ? "now" : "done",
+            value: num(q.found),
+            unit: q.find ? "people so far" : "people",
+            foot: q.co + " of 50 companies",
+            now: q.find ? "Searching " + COMPANIES[Math.min(q.co, 49)] : undefined,
+            bar: <Progress value={Math.min(100, (100 * c.prog) / 0.3)} aria-label={findTxt(c.sc, c.prog)} />,
+          }}
+          match={{
+            state: q.find ? "next" : checked ? "done" : "now",
+            value: q.done ? share + "%" : undefined,
+            unit: q.done ? "home match" : "",
+            good: checked && q.home / n >= GOOD_MATCH,
+            foot: q.find ? "Starts when everyone is found" : num(q.done) + " of " + num(n) + " checked",
+            bar: <MatchBar cells={cells} done={q.done} label={matchTxt(c.sc, c.prog)} />,
+          }}
+          keys={<MatchKeys cells={cells} done={q.done} />}
+        />
       </Side>
     )
   }
 
-  // The last step: what the build gave, in three lines, and the audience itself with the button that opens it.
+  // The last step: the audience itself, with the button that opens it, then what it holds in three panels.
   const k = au ? counts(au) : { n, home: SC[c.sc].home }
   return (
-    <Side {...side} title="Your audience" hint="Built and saved in Audiences.">
-      <Result c={c} n={n} />
-      {au && (
-        <>
-          <div role="presentation" className="my-2 border-t" />
-          <div className="flex items-center gap-3 py-2">
-            <span className="bg-success-subtle text-success-solid flex size-8 shrink-0 items-center justify-center rounded-md">
-              <IconCheck className="size-4" stroke={2.5} />
+    <Side {...side} title="Your audience" hint="What Atlas built from your plan.">
+      <div className="flex flex-col gap-3 py-2">
+        {au && (
+          <div className="flex items-center gap-3 rounded-lg border p-4">
+            <span className="bg-success-subtle text-success-solid flex size-10 shrink-0 items-center justify-center rounded-lg">
+              <IconCheck className="size-5" stroke={2.5} />
             </span>
-            <div className="flex min-w-0 flex-1 flex-col">
-              <p className="truncate text-sm font-medium">{au.name}</p>
-              <p className="text-muted-foreground truncate text-xs tabular-nums">
-                {num(k.n)} people · {num(letters(au))} letters to send
-              </p>
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <p className="truncate text-base font-medium">{au.name}</p>
+              <p className="text-muted-foreground truncate text-xs">Saved in Audiences</p>
             </div>
             <Button size="sm" className="shrink-0" onClick={() => onAct("open")}>
               Open audience
               <IconArrowRight />
             </Button>
           </div>
-        </>
-      )}
+        )}
+        <Result c={c} n={k.n} home={k.home} />
+      </div>
     </Side>
   )
 }

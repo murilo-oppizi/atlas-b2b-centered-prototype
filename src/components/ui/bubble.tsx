@@ -8,6 +8,9 @@ import { cn } from "@/lib/utils"
 const VARIANTS = {
   default: "bg-primary text-primary-foreground rounded-xl px-3 py-2",
   muted: "bg-muted text-foreground rounded-xl px-3 py-2",
+  // On the grey page the muted fill is one step from the background and nearly disappears: this
+  // one is a card, the white surface with a border, as the field and the plan are.
+  outline: "bg-card text-foreground border rounded-xl px-3 py-2",
   ghost: "text-foreground",
 } as const
 

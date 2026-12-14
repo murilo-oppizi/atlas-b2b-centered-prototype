@@ -1,4 +1,4 @@
-import { IconArrowLeft, IconCheck, IconChevronDown, IconSend, IconSearch, IconSparkles2, IconX } from "@tabler/icons-react"
+import { IconArrowLeft, IconCheck, IconChevronDown, IconSend, IconSearch, IconSparkles2, IconThumbUp, IconX } from "@tabler/icons-react"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 
 import { Composer, Thread } from "@/components/atlas/chat"
@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button, LinkButton } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
+import { Pagination } from "@/components/ui/pagination"
 import { Input } from "@/components/ui/input"
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu"
 import { RadioCard } from "@/components/ui/radio-card"
@@ -14,14 +15,19 @@ import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table"
 import { Tabs } from "@/components/ui/tabs"
 import { Tooltip } from "@/components/ui/tooltip"
 import { EASE_ENTER, MOTION } from "@/lib/motion"
-import { counts, letters, listOf, num, type Audience, type Dest, type Level, type Msg, type Person } from "@/lib/atlas"
+import { PAGE_SIZE, counts, letters, listOf, num, type Audience, type Dest, type Level, type Msg, type Person } from "@/lib/atlas"
 import { cn } from "@/lib/utils"
 
 /** Where a person's letter goes. "l": at the office, but the audience mails homes only. */
 export function DestBadge({ d }: { d: Dest | "l" }) {
   if (d === "h") return <Badge variant="success">Home</Badge>
   if (d === "o") return <Badge variant="outline">Office</Badge>
-  return <span className="text-muted-foreground text-xs font-medium">{d === "l" ? "Left out" : "No letter"}</span>
+  // A badge too, the quiet one: as plain text it started 8px left of the badges above and below it.
+  return (
+    <Badge variant="secondary" className="text-muted-foreground">
+      {d === "l" ? "Left out" : "No letter"}
+    </Badge>
+  )
 }
 
 /** How long a person who left the audience takes to fade from the table. */
@@ -108,12 +114,18 @@ function useLinger(on: boolean, ms: number) {
  * A figure in its card: what it counts on top, the number under it, large. The usual big-number
  * card. When the figure changes it counts to its new value; the card itself stays as it is.
  */
-function Stat({ value, suffix, label }: { value: number; suffix?: string; label: string }) {
+function Stat({ value, suffix, label, good }: { value: number; suffix?: string; label: string; good?: string }) {
   return (
     <Card className="min-w-0 gap-1">
       <span className="text-muted-foreground truncate text-sm">{label}</span>
-      <span className="text-2xl leading-8 font-semibold tracking-tight tabular-nums">
+      <span className="flex items-center gap-2 text-2xl leading-8 font-semibold tracking-tight tabular-nums">
         <Num value={value} suffix={suffix} />
+        {good && (
+          <Badge variant="success" className="tracking-normal">
+            <IconThumbUp className="size-3" />
+            {good}
+          </Badge>
+        )}
       </span>
     </Card>
   )
@@ -143,8 +155,15 @@ export function AudiencePage({
 }) {
   const k = counts(a)
   const list = listOf(a)
-  const shown = Math.min(a.show, list.length)
+  // The table is in pages. After a removal or a filter the page may be past the end: it is the last one then.
+  const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE))
+  const page = Math.min(a.page, pages)
+  const from = (page - 1) * PAGE_SIZE
+  const shown = Math.max(0, Math.min(PAGE_SIZE, list.length - from))
   const picks = Object.keys(a.pick).filter((n) => a.pick[n])
+  const inList = list.filter((p) => a.pick[p.n]).length
+  const allPicked = list.length > 0 && inList === list.length
+  const somePicked = inList > 0
   const filtered = !!a.q || a.lvl !== "all"
   // The filter is by what is known for every person, whatever was searched: where the letter goes.
   // Each tab carries its count, so the split between home and office is said once, here.
@@ -161,7 +180,7 @@ export function AudiencePage({
   const [intro] = useState(a.boot)
   const column = useRef<HTMLDivElement>(null)
   const panel = useLinger(a.chat, PANEL_MS)
-  const edit = useEdit(list.slice(0, shown), a.view + "/" + a.comm + "/" + Object.keys(a.rm).length, column)
+  const edit = useEdit(list.slice(from, from + shown), a.view + "/" + a.comm + "/" + Object.keys(a.rm).length, column)
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 max-[760px]:flex-col max-[760px]:overflow-y-auto">
@@ -272,7 +291,7 @@ export function AudiencePage({
         <div className="grid shrink-0 grid-cols-4 gap-3 max-sm:grid-cols-2">
           <Stat value={k.n} label="People" />
           <Stat value={50} label="Companies" />
-          <Stat value={Math.round((100 * k.home) / k.n)} suffix="%" label="Home match rate" />
+          <Stat value={Math.round((100 * k.home) / k.n)} suffix="%" label="Home match rate" good={k.home / k.n >= 0.3 ? "Good" : undefined} />
           {/* The one figure the choice under it changes. */}
           <Stat value={letters(a)} label="Letters to send" />
         </div>
@@ -327,7 +346,16 @@ export function AudiencePage({
         <Table className="quiet-scrollbar [&>table]:min-w-[640px]">
           <THead>
             <TR>
-              <TH className="w-10 pr-0" />
+              <TH className="w-10 pr-0">
+                {/* Everyone in the list as it is filtered: a dash when only some are selected. */}
+                <Checkbox
+                  checked={allPicked}
+                  indeterminate={somePicked && !allPicked}
+                  disabled={!list.length}
+                  onCheckedChange={() => onAct("pickall")}
+                  aria-label={allPicked ? "Clear the selection" : "Select everyone in the list"}
+                />
+              </TH>
               <TH>Name</TH>
               <TH>Title</TH>
               <TH>Company</TH>
@@ -363,10 +391,10 @@ export function AudiencePage({
           </TBody>
         </Table>
 
-        {/* Under the table: how many rows are shown on the left, the button for more on the right. */}
+        {/* Under the table: which rows are shown on the left, the pages on the right. */}
         <div className="flex min-h-8 shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <p className="text-muted-foreground text-sm tabular-nums">
-            Showing {shown} of <Num value={filtered ? list.length : k.n} />
+            Showing {shown ? from + 1 + "–" + (from + shown) : 0} of <Num value={filtered ? list.length : k.n} />
             {a.undo && (
               <>
                 {" · "}
@@ -374,11 +402,8 @@ export function AudiencePage({
               </>
             )}
           </p>
-          {shown < list.length && (
-            <Button variant="outline" size="sm" onClick={() => onAct("more")}>
-              Show more
-            </Button>
-          )}
+          {/* Nothing to page through when everyone fits on one page. */}
+          {pages > 1 && <Pagination page={page} count={pages} onPage={(p) => onAct("goto:" + p)} />}
         </div>
       </div>
 

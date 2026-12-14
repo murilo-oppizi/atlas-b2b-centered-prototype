@@ -91,7 +91,7 @@ export function GoCard({ st, onAct }: { st: State; onAct: (action: string) => vo
   const filled = Math.round((100 * c.tokens) / s.tok)
 
   return (
-    <Card className="fade-rise shrink-0 gap-5">
+    <Card className="fade-rise shrink-0 gap-4">
       {short ? (
         <>
           <div className="flex flex-col gap-1">
@@ -124,8 +124,10 @@ export function GoCard({ st, onAct }: { st: State; onAct: (action: string) => vo
             {/* The same number as the cost, since a token is a person found: the two figures agree. */}
             <p className="text-2xl leading-8 font-semibold tracking-tight tabular-nums">{s.est}</p>
           </div>
-          {/* What the audience is made of, as three items: where, who, and where the letters go. */}
-          <ul className="flex flex-col gap-3">
+          {/* Under the headline, two columns in the wide thread: what the audience is made of on the left, what it costs on the right. They stack when narrow. */}
+          <div className="grid grid-cols-[minmax(0,1fr)_220px] gap-x-6 gap-y-4 max-[640px]:grid-cols-1">
+          {/* Three items: where, who, and where the letters go. */}
+          <ul className="flex min-w-0 flex-col gap-3">
             <Item icon={<IconBuilding />} title="50 companies" note="United States" />
             <Item icon={<IconUsers />} title={s.lvl} note="Marketing, brand, communications, growth" />
             {/* The client's answer to Atlas's last question. */}
@@ -135,10 +137,11 @@ export function GoCard({ st, onAct }: { st: State; onAct: (action: string) => vo
               <Item icon={<IconHome />} title="Home address first" note="Office when the match is not certain" />
             )}
           </ul>
-          <dl className="grid grid-cols-2 gap-6 border-t pt-4">
+          <dl className="flex flex-col gap-4 border-l pl-6 max-[640px]:flex-row max-[640px]:gap-6 max-[640px]:border-t max-[640px]:border-l-0 max-[640px]:pt-4 max-[640px]:pl-0">
             <Fact icon={<IconCoins />} label="Cost" value={cost} note={perPerson} />
             <Fact icon={<IconWallet />} label="Balance after" value={"~" + num(c.tokens - s.tok) + " tokens"} note={"of " + num(c.tokens) + " today"} />
           </dl>
+          </div>
         </>
       )}
 

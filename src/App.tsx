@@ -1,5 +1,4 @@
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react"
-import { IconListCheck } from "@tabler/icons-react"
 
 import { AudiencePage } from "@/components/atlas/audience"
 import { AudiencesPage } from "@/components/atlas/audiences"
@@ -12,9 +11,8 @@ import { Start } from "@/components/atlas/start"
 import { PrototypeStrip } from "@/components/prototype-strip"
 import { Header } from "@/components/shell/header"
 import { Sidebar } from "@/components/shell/sidebar"
-import { Button } from "@/components/ui/button"
 import { Toaster, toast } from "@/components/ui/toast"
-import { Atlas, HOME_ONLY, clientPlan, num, tokNow, buildTxt } from "@/lib/atlas"
+import { Atlas, HOME_ONLY, HOME_OR_OFFICE, clientPlan, num, tokNow, buildTxt } from "@/lib/atlas"
 import { MOTION } from "@/lib/motion"
 import { cn } from "@/lib/utils"
 
@@ -90,14 +88,8 @@ export default function App() {
 
   const page = c.page === "aud" && !st.au ? "atlas" : c.page
 
-  // The plan: closed until it is asked for. A dot on its button says the last answer changed it.
+  // The plan is shown once, in the card that asks for the go; after that it is the first step of the build card.
   const rows = clientPlan(c)
-  const known = rows.filter((row) => row[1] !== "…").length
-  const sig = rows.map((row) => row[1]).join("|")
-  const [planOpen, setPlanOpen] = useState(false)
-  const [seenSig, setSeenSig] = useState(sig)
-  if ((planOpen || !known) && seenSig !== sig) setSeenSig(sig)
-  const planNew = !planOpen && seenSig !== sig
   const handoff = useHandoff(c.msgs.length > 0)
 
   return (
@@ -180,37 +172,17 @@ export default function App() {
                       onRemoveFile={() => act("rmfile")}
                       // A file can be attached at any moment: the button never leaves the field.
                       onAttach={(name) => atlas.dropFile(name)}
-                      extra={
-                        // The plan is not on the page: this button opens it beside the conversation.
-                        c.phase === "chat" && (
-                          <Button
-                            variant="outline"
-                            size="xs"
-                            className={cn("rounded-full", planOpen && "bg-accent")}
-                            aria-expanded={planOpen}
-                            onClick={() => setPlanOpen((value) => !value)}
-                          >
-                            <IconListCheck />
-                            Plan
-                            <span className="text-muted-foreground font-normal tabular-nums">
-                              {known} of {rows.length}
-                            </span>
-                            {planNew && (
-                              <span className="bg-primary size-1.5 rounded-full">
-                                <span className="sr-only">Updated by your last answer</span>
-                              </span>
-                            )}
-                          </Button>
-                        )
-                      }
-                      suggestion={
-                        // The other answer to a question, one click away: no list of companies, or homes only.
+                      suggestions={
+                        // Ready answers to a question, one click away: no list of companies, or where the letters go.
                         c.phase !== "chat" || c.think || c.perm
                           ? undefined
                           : c.q === 2
-                            ? { label: "I have no list", onClick: () => act("nofile") }
+                            ? [{ label: "I have no list", onClick: () => act("nofile") }]
                             : c.q === 4
-                              ? { label: "Home only", onClick: () => act("fill:" + HOME_ONLY) }
+                              ? [HOME_OR_OFFICE, HOME_ONLY].map((text) => ({
+                                  label: text.replace(/\.$/, ""),
+                                  onClick: () => act("answer:" + text),
+                                }))
                               : undefined
                       }
                       onChange={(value) => atlas.setComp("c", value)}
@@ -218,9 +190,6 @@ export default function App() {
                     />
                   </div>
                 </div>
-                {planOpen && c.phase === "chat" && (
-                  <SidePanel mode="panel" onClose={() => setPlanOpen(false)} c={c} au={null} rows={rows} onAct={act} />
-                )}
               </div>
             )}
           </main>

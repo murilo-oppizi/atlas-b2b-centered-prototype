@@ -130,7 +130,7 @@ function MsgView({ m, onWritten }: { m: Msg; onWritten: () => void }) {
   const time = <Ago at={sentAt(m)} />
   if (m.k === "u")
     return (
-      <Bubble variant="muted" align="end" className="fade-rise" time={time}>
+      <Bubble variant="outline" align="end" className="fade-rise" time={time}>
         {m.text}
         {m.file && <FileChip file={m.file} />}
       </Bubble>
@@ -370,7 +370,7 @@ export function Composer({
   placeholder,
   file,
   onRemoveFile,
-  suggestion,
+  suggestions,
   extra,
   onAttach,
   onChange,
@@ -384,23 +384,25 @@ export function Composer({
   file?: string | null
   /** Takes the attached file off the message. */
   onRemoveFile?: () => void
-  /** A ready-made answer, offered as a small button above the field. */
-  suggestion?: { label: string; onClick: () => void }
+  /** Ready-made answers, offered as small buttons above the field. */
+  suggestions?: { label: string; onClick: () => void }[]
   /** Attaches a file to the message. The button is there whenever a file can be taken. */
   onAttach?: (name: string) => void
   onChange: (value: string) => void
   onSend: () => void
 }) {
   return (
-    <div className="flex w-full shrink-0 flex-col items-start gap-2">
-      {(extra || suggestion) && (
-        <div className="flex w-full flex-wrap items-center gap-2">
+    <div className="flex w-full shrink-0 flex-col items-start gap-3">
+      {(extra || suggestions?.length) && (
+        // The time of the last message shows in the 20px under the thread: without this room the
+        // buttons would sit right against it.
+        <div className="flex w-full flex-wrap items-center gap-2 pt-3">
           {extra}
-          {suggestion && (
-            <Button variant="outline" size="xs" className="fade-rise rounded-full" onClick={suggestion.onClick}>
-              {suggestion.label}
+          {suggestions?.map((s) => (
+            <Button key={s.label} variant="outline" size="xs" className="fade-rise rounded-full" onClick={s.onClick}>
+              {s.label}
             </Button>
-          )}
+          ))}
         </div>
       )}
     <div
