@@ -528,7 +528,7 @@ export function SidePanel({
                     </Button>
                   ) : c.pause === "limit" ? (
                     <Button data-next="raise" size="sm" onClick={() => onAct("raise")}>
-                      Raise the limit
+                      Add to the limit
                     </Button>
                   ) : (
                     <Button data-next="tokens" size="sm" onClick={() => onAct("tokens")}>

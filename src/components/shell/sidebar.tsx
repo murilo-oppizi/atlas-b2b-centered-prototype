@@ -32,8 +32,8 @@ type Item = {
 
 /*
  * The Oppizi OS sidebar, as in the "Oppizi Sidebar" frame of the Organizations and Teams file:
- * its sections, items, icons and expandable groups. One thing is added to it: "Atlas B2B",
- * a sub-item of Audiences, where JP's prototype puts it.
+ * its sections, items, icons and expandable groups. Atlas B2B has no item of its own: it is
+ * reached from the Audiences page, so Audiences is the selected item while the client is in it.
  */
 const SECTIONS: { title: string | null; items: Item[] }[] = [
   {
@@ -60,7 +60,7 @@ const SECTIONS: { title: string | null; items: Item[] }[] = [
   {
     title: "RESOURCES",
     items: [
-      { label: "Audiences", icon: IconUsersGroup, page: "audiences", sub: [{ label: "Atlas B2B", page: "atlas" }] },
+      { label: "Audiences", icon: IconUsersGroup, page: "audiences" },
       { label: "Integrations", icon: IconApiApp },
       { label: "Placeholders", icon: IconReplace },
     ],
@@ -119,7 +119,7 @@ export function Sidebar({
   const [closed, setClosed] = useState<Record<string, boolean>>({})
 
   const row = (it: Item) => {
-    const selected = it.page === current
+    const selected = it.page === current || (it.page === "audiences" && current === "atlas")
     // An expandable item with no page of its own only opens and closes its group.
     const toggles = !!it.sub && !it.page
     const open = !!it.sub && !closed[it.label]

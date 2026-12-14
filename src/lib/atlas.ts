@@ -272,7 +272,7 @@ export type Client = {
    * will find, for the build that runs out of tokens.
    */
   est: number | null
-  /** The most tokens this build may take, set on the final go; null until the client moves it, Infinity for no limit. */
+  /** The most tokens this build may take, set on the final go; null until the client moves it. */
   lim: number | null
   /** The search is paused with companies still to search: the tokens ran out, or the limit is reached. */
   pause: false | "tokens" | "limit" | "error"
@@ -558,7 +558,6 @@ export function limRange(c: Client) {
 /** The limit of the build: the client's, or a fifth over the estimate. */
 export function limOf(c: Client) {
   const r = limRange(c)
-  if (c.lim === Infinity) return Infinity
   return c.lim === null ? r.def : Math.max(r.min, Math.min(r.max, c.lim))
 }
 
@@ -921,7 +920,7 @@ function started(st: State) {
   // The limit of the go is the one the build keeps.
   c.lim = limOf(c)
   c.msgs.push(
-    { k: "done", text: c.free ? "Confirmed · free" : (c.lim === Infinity ? "Confirmed · unlimited spending" : "Confirmed · up to " + num(c.lim!) + " tokens") },
+    { k: "done", text: c.free ? "Confirmed · free" : "Confirmed · up to " + num(c.lim!) + " tokens" },
     A("Started. I am finding the people at your 50 companies, then matching each one to a home address. You can leave this page: you will get an email when your audience is ready.")
   )
 }
@@ -1169,7 +1168,7 @@ export function nextOf(st: State): [string, string] | null {
   if (c.page === "audiences") return !st.au ? ["page:atlas", "Open Atlas B2B"] : ["restart", "Start again"]
   if (c.think) return null
   if (c.pause === "error") return ["retry", "Try again"]
-  if (c.pause) return c.pause === "limit" ? ["raise", "Raise the limit"] : ["tokens", "Buy tokens"]
+  if (c.pause) return c.pause === "limit" ? ["raise", "Add to the limit"] : ["tokens", "Buy tokens"]
   if (c.phase === "building") return ["skip", c.sort ? "Finish preparing" : "Skip the wait"]
   if (c.phase === "done" && c.page === "atlas" && st.au) return ["open", "Go to the audience"]
   if (c.perm) return shortOf(c) ? ["tokens", "Buy tokens"] : ["allow", "Build"]
@@ -1482,17 +1481,17 @@ export class Atlas {
       })
     }
     if (a === "lim") {
-      // The limit, moved on the final go; or raised on a paused build, which then goes on.
+      // The limit, moved on the final go; or added to on a paused build, which then goes on.
       const n = Number(v)
       if (c.phase === "chat") {
         c.lim = n
         return draw()
       }
       if (c.pause !== "limit" || n <= progOf(c.sc, c.prog).found) return
-      c.lim = n === Infinity ? n : Math.min(n, c.tok0)
+      c.lim = Math.min(n, c.tok0)
       c.pause = false
       st.modal = null
-      c.msgs.push({ k: "done", text: (n === Infinity ? "Spending set to unlimited" : "Limit raised to " + num(c.lim) + " tokens") + " · search resumed" })
+      c.msgs.push({ k: "done", text: num(c.lim - progOf(c.sc, c.prog).found) + " tokens added to the limit · search resumed" })
       draw()
       return this.run()
     }

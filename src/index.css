@@ -444,57 +444,6 @@
 }
 
 /*
- * The plan: the rows the last answer filled are shaded in grey, one after the other, and their value
- * is written word by word, as Atlas's answers are. The shade arrives a tone darker, settles to a lighter one
- * and then fades away completely: it points at what changed, and does not stay as a state of the row.
- * Neutral tones only: a brand or red shade here could be read as an error.
- */
-.plan-row {
-  position: relative;
-  isolation: isolate;
-  --plan-peak: var(--ds-interaction-border);
-  --plan-rest: var(--ds-neutral-accent);
-}
-/* On the dark canvas the accent tone is far too bright: the same two steps above the canvas, as in light. */
-[data-theme="dark"] .plan-row {
-  --plan-peak: var(--ds-neutral-muted);
-  --plan-rest: var(--ds-tw-slate-900);
-}
-.plan-row.is-fresh::before {
-  content: "";
-  position: absolute;
-  inset: 1px -8px;
-  z-index: -1;
-  border-radius: 8px;
-  background: var(--plan-rest);
-  animation: plan-flash 3.2s ease-out var(--plan-delay, 0ms) both;
-  pointer-events: none;
-}
-/*
- * A word here arrives every 120ms, not every 45ms as in the conversation, so its fade is longer by
- * the same measure: several words are always fading at once and the value comes in as one line.
- */
-.plan-row .word-in {
-  animation-duration: 0.9s;
-}
-@keyframes plan-flash {
-  0% { opacity: 0; background: var(--plan-peak); }
-  12% { opacity: 1; background: var(--plan-peak); }
-  50% { opacity: 1; background: var(--plan-peak); }
-  75% { opacity: 1; background: var(--plan-rest); }
-  100% { opacity: 0; background: var(--plan-rest); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .plan-row .word-in {
-    animation: none;
-  }
-  /* Nothing moves: the row is not shaded at all, since a shade that never leaves would read as a state. */
-  .plan-row.is-fresh::before {
-    display: none;
-  }
-}
-
-/*
  * The audience page while Atlas prepares it. There is no placeholder: the page assembles itself.
  * Each part comes into focus from a blur as it arrives (after Magic UI's Blur Fade: 6 to 8px of
  * blur, a few pixels of travel, a soft ease-out), the rows of the table come one at a time, and
@@ -510,7 +459,6 @@
     transform: translateY(8px);
   }
 }
-.row-fade,
 .fade-in {
   animation: row-fade var(--motion-slow) var(--motion-ease-enter) both;
 }
@@ -603,7 +551,6 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .blur-in,
-  .row-fade,
   .fade-in,
   .row-out > td,
   .row-in > td {
@@ -729,21 +676,4 @@
 }
 .limit-range:disabled::-moz-range-thumb {
   visibility: hidden;
-}
-
-/*
- * A build with unlimited spending: the bar in the primary colour with slanted lighter bands
- * that run to the right without end.
- */
-.limit-stream {
-  background:
-    repeating-linear-gradient(115deg, transparent 0 7px, rgb(255 255 255 / 0.32) 7px 14px) 0 0 / 30.9px 100%,
-    var(--color-primary);
-  animation: limit-stream 1.1s linear infinite;
-}
-@keyframes limit-stream {
-  to { background-position: 30.9px 0, 0 0; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .limit-stream { animation: none; }
 }

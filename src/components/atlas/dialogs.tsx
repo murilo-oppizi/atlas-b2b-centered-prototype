@@ -282,7 +282,7 @@ function StopDialog({ st, onAct }: { st: State; onAct: (action: string) => void 
   )
 }
 
-/** On a build paused at its limit: a higher limit, and the search goes on. */
+/** On a build paused at its limit: tokens added to the limit, and the search goes on. */
 function LimitDialog({ st, onAct }: { st: State; onAct: (action: string) => void }) {
   const open = st.modal === "limit"
   return (
@@ -298,29 +298,40 @@ function LimitForm({ st, onAct }: { st: State; onAct: (action: string) => void }
   const c = st.c
   const q = progOf(c.sc, c.prog)
   const r = raiseRange(c)
-  const [v, setV] = useState(r.def)
+  // What is used cannot change, so the client picks how much more: the limit is that, over what is used.
+  const most = Math.max(0, r.max - q.found)
+  const [add, setAdd] = useState(Math.min(most, r.def - q.found))
   return (
     <>
       <div className="flex flex-col gap-1.5">
-        <DialogTitle className="text-lg leading-7 font-medium">Raise the spending limit</DialogTitle>
+        <DialogTitle className="text-lg leading-7 font-medium">Add to the spending limit</DialogTitle>
         <DialogDescription className="text-muted-foreground text-sm text-pretty">
-          {num(q.found)} tokens used so far. {50 - q.co} of your 50 companies are not searched yet.
+          The search used all {num(q.found)} tokens of the limit you set. {50 - q.co} of your 50 companies are not searched yet.
         </DialogDescription>
       </div>
-      <div className="rounded-lg border p-4">
-        <Limit
-          label="New limit"
-          value={v}
-          min={r.min}
-          max={r.max}
-          onChange={setV}
-        />
+      <div className="flex flex-col gap-3 rounded-lg border p-4">
+        <Limit label="Add" value={add} min={0} max={most} onChange={setAdd} />
+        {/* Under a rule, the sum the range makes: what is used, what is added, and the limit they make. A line that names tokens gives only the figure. Each is named at the left with its figure at the right. */}
+        <dl className="flex flex-col gap-1.5 border-t pt-3 text-sm">
+          {[
+            ["Tokens used", num(q.found)],
+            ["Tokens added", "+" + num(add)],
+            ["New limit", num(q.found + add) + " tokens"],
+          ].map(([name, n]) => (
+            <div key={name} className="flex items-baseline justify-between gap-3">
+              <dt className="text-muted-foreground">{name}</dt>
+              <dd className={cn("font-medium tabular-nums", name === "Tokens added" && "text-success-solid")}>{n}</dd>
+            </div>
+          ))}
+        </dl>
       </div>
       <div className="flex justify-end gap-2">
         <Button variant="outline" onClick={() => onAct("close")}>
           Cancel
         </Button>
-        <Button onClick={() => onAct("lim:" + v)}>Continue the search</Button>
+        <Button disabled={add === 0} onClick={() => onAct("lim:" + (q.found + add))}>
+          Add {num(add)} tokens
+        </Button>
       </div>
     </>
   )

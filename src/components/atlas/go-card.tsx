@@ -1,25 +1,98 @@
-import { IconBuilding, IconCoins, IconGift, IconHome, IconUserMinus, IconUsers, IconWallet } from "@tabler/icons-react"
-import { useId } from "react"
+import { IconBuilding, IconChevronDown, IconCoins, IconGift, IconHome, IconUsers, IconWallet } from "@tabler/icons-react"
+import { useId, useState } from "react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ACC, estOf, limOf, limRange, levelsOf, num, shortOf, type Client, type State } from "@/lib/atlas"
 import { cn } from "@/lib/utils"
 
-/** One thing known about the audience: an icon in a muted tile, a short title, and a line under it. */
-export function Item({ icon, title, note, warn }: { icon: React.ReactNode; title: string; note?: string; /** It needs the client's attention. */ warn?: boolean }) {
+/**
+ * One thing known about the audience: an icon in a muted tile, a short title, and a line under it.
+ * With `more`, the item holds further conditions than its line says: the line ends with how many,
+ * and the item opens on all of them, one to a line. Closed, every item is the same height, however
+ * much the plan holds.
+ */
+export function Item({
+  icon,
+  title,
+  note,
+  more,
+  warn,
+}: {
+  icon: React.ReactNode
+  title: string
+  note?: string
+  /** The conditions the line does not say. */
+  more?: string[]
+  /** It needs the client's attention. */
+  warn?: boolean
+}) {
+  const [open, setOpen] = useState(false)
+  const tile = (
+    <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-md [&_svg]:size-4", warn ? "bg-warning-subtle text-warning-solid" : "bg-muted text-muted-foreground")}>
+      {icon}
+    </span>
+  )
+  if (!more?.length)
+    return (
+      <li className="flex items-center gap-3">
+        {tile}
+        <span className="flex min-w-0 flex-col">
+          <span className="truncate text-sm font-medium">{title}</span>
+          {/* One line: what does not fit is cut, and read in full when pointed at. */}
+          {note && (
+            <span className="text-muted-foreground truncate text-xs" title={note}>
+              {note}
+            </span>
+          )}
+        </span>
+      </li>
+    )
   return (
-    <li className="flex items-center gap-3">
-      <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-md [&_svg]:size-4", warn ? "bg-warning-subtle text-warning-solid" : "bg-muted text-muted-foreground")}>
-        {icon}
-      </span>
-      <span className="flex min-w-0 flex-col">
-        <span className="text-sm font-medium">{title}</span>
-        {note && <span className="text-muted-foreground text-xs">{note}</span>}
-      </span>
+    <li className="flex flex-col">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="focus-ring -m-1 flex cursor-pointer items-center gap-3 rounded-md p-1 text-left">
+        {tile}
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate text-sm font-medium">{title}</span>
+          {/* The short line is for the closed item: open, it folds away as the full lines come in under it, so nothing is said twice. */}
+          <span
+            className={cn(
+              "grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none",
+              open ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr] opacity-100",
+            )}
+          >
+            <span className="text-muted-foreground flex min-h-0 min-w-0 gap-1 overflow-hidden text-xs">
+              <span className="truncate">{note}</span>
+              <span className="shrink-0">· {more.length} more</span>
+            </span>
+          </span>
+        </span>
+        <IconChevronDown className={cn("text-muted-foreground size-4 shrink-0 transition-transform duration-200 ease-out motion-reduce:transition-none", open && "rotate-180")} />
+      </button>
+      {/*
+        Under the title, in line with it: every condition in full, one to a line. The row grows to
+        its height and back, so the items under it move with it and nothing jumps.
+      */}
+      <div
+        inert={!open}
+        className={cn(
+          "grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none",
+          open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
+        )}
+      >
+        <ul className="text-muted-foreground flex min-h-0 flex-col gap-1 overflow-hidden pl-11 text-xs">
+          {[note, ...more].filter(Boolean).map((line, i) => (
+            <li key={line} className={cn(i === 0 && "pt-1")}>
+              {line}
+            </li>
+          ))}
+        </ul>
+      </div>
     </li>
   )
 }
+
+const FUNCTIONS = "Marketing, brand, communications, growth"
 
 /**
  * One of the card's two panels, as the stages of the build and the figures of the audience are:
@@ -105,18 +178,20 @@ export function PlanPanels({ c, own, balance, onAct }: { c: Client; own: boolean
     <div className="grid grid-cols-2 gap-3 max-[640px]:grid-cols-1">
       {/* The same number as the cost, since a token is a person found: the two figures agree. */}
       <Panel label="Estimated audience" value={"~" + num(est)} unit="people">
-        {/* Three items: where, who, and where the letters go. */}
+        {/*
+          Three items, whatever the plan: where, who, and where the letters go. A further condition
+          is not a row of its own: it belongs to the item it is about, which opens on it.
+        */}
         <ul className="flex min-w-0 flex-col gap-3 border-t pt-3">
           <Item icon={<IconBuilding />} title="50 companies" note={c.like ? "Similar to " + c.like : "United States"} />
-          <Item icon={<IconUsers />} title={levelsOf(c)} note="Marketing, brand, communications, growth" />
+          {/* An audience the client named with "@" is a rule about the people: it is one of this item's conditions, read when the item is opened. */}
+          <Item icon={<IconUsers />} title={levelsOf(c)} note={FUNCTIONS} more={c.excl ? ["Without " + c.excl] : undefined} />
           {/* The client's answer to Atlas's last question. */}
           {c.mode === "home" ? (
             <Item icon={<IconHome />} title="Home address only" note="No letter when the match is not certain" />
           ) : (
             <Item icon={<IconHome />} title="Home address first" note="Office when the match is not certain" />
           )}
-          {/* An audience the client named with "@": its people are not searched for again. */}
-          {c.excl && <Item icon={<IconUserMinus />} title={"Without " + c.excl} note="People already in that audience" />}
         </ul>
       </Panel>
       {/*
