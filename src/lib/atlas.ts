@@ -252,7 +252,7 @@ export type Mode = "home" | "both"
 /* ---------- state ---------- */
 
 export type Client = {
-  page: "atlas" | "audiences" | "aud"
+  page: "atlas" | "audiences" | "aud" | "csv"
   q: number
   got: number
   msgs: Msg[]
@@ -363,7 +363,17 @@ export type Modal = null | "camp2" | "tokens" | "segment" | "free" | "stop" | "l
  * the page: once a home-only segment is made there are two or more, and each is an audience of
  * its own, with nothing that ties one to another.
  */
-export type State = { acc: number; modal: Modal; au: Audience | null; others: Audience[]; c: Client }
+export type State = {
+  acc: number
+  modal: Modal
+  au: Audience | null
+  others: Audience[]
+  c: Client
+  /** The uploaded audience on the page, as its place in OLD. */
+  csv: number
+  /** Where each uploaded audience is with its address verification. */
+  ver: Verify[]
+}
 
 /** The audience Atlas built, whether or not it is the one on the page: the conversation is about that one. */
 export const builtOf = (st: State) => (st.au && !st.au.seg ? st.au : (st.others.find((a) => !a.seg) ?? null))
@@ -373,7 +383,7 @@ export function freshClient(): Client {
 }
 
 export function fresh(): State {
-  return { acc: 0, modal: null, au: null, others: [], c: freshClient() }
+  return { acc: 0, modal: null, au: null, others: [], c: freshClient(), csv: 0, ver: [...VER0] }
 }
 
 /* ---------- the plan beside the conversation ---------- */
@@ -789,9 +799,82 @@ export const OLD: [string, number, string][] = [
   ["Newsletter subscribers · US", 26930, "Aug 25, 2026"],
 ]
 
+/* ---------- an audience from a file upload ---------- */
+
+/** Address verification of an uploaded audience: not done, running, done. */
+export type Verify = "no" | "run" | "yes"
+/** The third upload was never verified. */
+const VER0: Verify[] = ["yes", "yes", "no", "yes"]
+/** For each upload: its file, the day its addresses were verified, and the campaigns it is used in. */
+const UPLOADS: { file: string; verified: string; camps: [string, string][] }[] = [
+  { file: "q4-prospects-bay-area.csv", verified: "Dec 2, 2026", camps: [["Q4 prospects · letter", "Draft"], ["Fall open house", "Mailed Oct 20, 2026"]] },
+  { file: "active-clients.xlsx", verified: "Nov 18, 2026", camps: [["Client follow-up · November", "Mailed Nov 24, 2026"]] },
+  { file: "trade-shows-2026.csv", verified: "", camps: [] },
+  { file: "newsletter-us.csv", verified: "Nov 4, 2026", camps: [["Holiday offer", "Draft"], ["Summer catalog", "Mailed Aug 31, 2026"], ["Back to school", "Mailed Sep 9, 2026"]] },
+]
+export const VERIFIED_TODAY = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
+
+export type Upload = {
+  i: number
+  name: string
+  file: string
+  created: string
+  ver: Verify
+  verified: string
+  /** The rows of the file that were imported. */
+  rows: number
+  /** Removed by the verification, and corrected by it. Zero until it has run. */
+  bad: number
+  moved: number
+  /** The people a campaign would mail: the rows, less the undeliverable ones once verified. */
+  recipients: number
+  camps: [string, string][]
+}
+
+/** An uploaded audience with its figures as they are now. */
+export function uploadOf(st: State, i: number): Upload {
+  const [name, n, created] = OLD[i]
+  const u = UPLOADS[i]
+  const ver = st.ver[i]
+  // The list had the count after verification for those verified from the start: their file had more rows.
+  const rows = VER0[i] === "yes" ? Math.round(n / 0.971) : n
+  const bad = ver === "yes" ? (VER0[i] === "yes" ? rows - n : Math.round(rows * 0.029)) : 0
+  const moved = ver === "yes" ? Math.round(rows * 0.043) : 0
+  return { i, name, file: u.file, created, ver, verified: ver === "yes" ? u.verified || VERIFIED_TODAY : "", rows, bad, moved, recipients: rows - bad, camps: u.camps }
+}
+
+export type Recipient = { first: string; last: string; a1: string; a2: string; city: string; state: string; zip: string }
+const FIRST = ["Dana", "Marcus", "Irene", "Theo", "Priya", "Caleb", "Nora", "Luis", "Hannah", "Omar", "Grace", "Ethan", "Maya", "Victor", "Elena", "Jonah", "Ruth", "Andre", "Chloe", "Samir", "Lydia", "Owen", "Tessa", "Diego"]
+const LAST = ["Whitfield", "Oyelaran", "Castellano", "Brandt", "Raman", "Hollis", "Lindqvist", "Moreno", "Abbott", "Haddad", "Nakamura", "Price", "Okafor", "Delgado", "Sorensen", "Vance", "Kowalski", "Bishop", "Tran", "Mercer", "Ferreira", "Douglas", "Ibarra", "Stone", "Pruitt", "Yilmaz", "Greer"]
+const STREET = ["Alder St", "Lakeview Dr", "Juniper Ct", "N Halsted St", "Maple Ave", "Mission St", "Birchwood Ln", "Cedar Rd", "W 14th St", "Prospect Ave", "Harbor Blvd", "Elm St", "Sycamore Way", "Ridgecrest Dr", "Canal St", "Orchard Rd", "S Grand Ave"]
+const PLACE: [string, string, number][] = [["Portland", "OR", 97201], ["Austin", "TX", 78701], ["Denver", "CO", 80202], ["Chicago", "IL", 60601], ["Oakland", "CA", 94601], ["San Jose", "CA", 95110], ["Seattle", "WA", 98101], ["Phoenix", "AZ", 85003], ["Atlanta", "GA", 30303], ["Columbus", "OH", 43201], ["Raleigh", "NC", 27601], ["Tampa", "FL", 33602], ["Boston", "MA", 2108], ["Madison", "WI", 53703]]
+const UNIT = ["", "", "", "", "Apt 3", "", "", "Unit 12", "", "Ste 200", "", "", "Apt 5B", ""]
+
+/** The rows of an upload's file, made up and always the same. */
+export function recipientsOf(u: Upload): Recipient[] {
+  const out: Recipient[] = []
+  let x = 7 + u.i * 101
+  const next = (n: number) => ((x = (x * 1103515245 + 12345) & 0x7fffffff), (x >> 8) % n)
+  for (let k = 0; k < u.rows; k++) {
+    const [city, state, zip] = PLACE[next(PLACE.length)]
+    out.push({ first: FIRST[next(FIRST.length)], last: LAST[next(LAST.length)], a1: 100 + next(8900) + " " + STREET[next(STREET.length)], a2: UNIT[next(UNIT.length)], city, state, zip: String(zip + next(40)).padStart(5, "0") })
+  }
+  return out
+}
+
+/** Which rows the verification removed, and which it corrected: spread through the file, never the same row. */
+export function sharesOf(u: Upload) {
+  const every = (count: number, shift: number) => {
+    const set = new Set<number>()
+    for (let k = 0; k < count; k++) set.add((Math.floor((k * u.rows) / Math.max(1, count)) + shift) % u.rows)
+    return set
+  }
+  return { bad: every(u.bad, 3), moved: every(u.moved, 11) }
+}
+
 /* ---------- the strip above the page: where we are, where a jump lands, what comes next ---------- */
 
-export type Jump = "start" | "talk" | "go" | "build" | "away" | "prep" | "ready" | "aud" | "list" | "low" | "free" | "freego" | "freeready" | "freelist" | "stopped" | "paused" | "limit" | "badfile" | "nostart" | "failed" | "empty" | "lowmatch" | "dense" | "edit" | "add"
+export type Jump = "start" | "talk" | "go" | "build" | "away" | "prep" | "ready" | "aud" | "csv" | "csvnew" | "list" | "low" | "free" | "freego" | "freeready" | "freelist" | "stopped" | "paused" | "limit" | "badfile" | "nostart" | "failed" | "empty" | "lowmatch" | "dense" | "edit" | "add"
 
 export const JUMPS: [Jump, string][] = [
   ["start", "Start"],
@@ -806,6 +889,8 @@ export const JUMPS: [Jump, string][] = [
   ["add", "Adding to an audience"],
   ["dense", "Many letters to one address"],
   ["list", "Audiences list"],
+  ["csv", "Verified"],
+  ["csvnew", "Not verified"],
   ["low", "Not enough tokens"],
   ["stopped", "Build stopped"],
   ["paused", "Out of tokens mid-build"],
@@ -853,6 +938,8 @@ export const JUMP_MENUS: { name: string; groups: { label: string; items: Jump[] 
       { label: "Result", items: ["empty"] },
     ],
   },
+  // An audience the client uploaded as a file: the page it has, before and after its addresses are verified.
+  { name: "File upload", groups: [{ label: "Audience page", items: ["csvnew", "csv"] }] },
 ]
 
 export function whereOf(st: State): Jump {
@@ -865,6 +952,7 @@ export function whereOf(st: State): Jump {
     if (c.phase === "chat") return c.perm ? "freego" : c.msgs.length ? "talk" : "free"
   }
   // The client left the build for their audiences: its row there says how far it is.
+  if (c.page === "csv") return st.ver[st.csv] === "yes" ? "csv" : "csvnew"
   if (c.page === "audiences" && c.phase === "building") return "away"
   if (c.page === "audiences") return "list"
   if (c.cut !== null && c.phase === "done" && c.page === "atlas") return "stopped"
@@ -1084,6 +1172,10 @@ export function at(key: Jump, old: State): State {
     }
   }
   if (key === "list") c.page = "audiences"
+  if (key === "csv" || key === "csvnew") {
+    c.page = "csv"
+    st.csv = key === "csv" ? 0 : 2
+  }
   if (key === "paused") {
     // The estimate was under what the search finds, and the balance just over the estimate.
     c.est = 380
@@ -1164,6 +1256,7 @@ export function nextOf(st: State): [string, string] | null {
   if (st.modal) return null
   if (c.page === "aud" && st.au?.add && st.au.add.state !== "done") return st.au.add.state === "ask" ? ["add:go", "Add the people"] : null
   if (c.page === "aud" && st.au) return st.au.think ? null : !st.au.tried ? (st.au.chat ? ["send:d", "Change it by chat"] : ["chat", "Edit it with Atlas"]) : !st.au.saved ? ["save", "Save the changes"] : st.au.sent ? ["page:audiences", "See it in Audiences"] : ["camp", "Create the campaign"]
+  if (c.page === "csv") return st.ver[st.csv] === "no" ? ["verify", "Verify the addresses"] : st.ver[st.csv] === "run" ? null : ["page:audiences", "Back to audiences"]
   if (c.page === "audiences" && c.phase === "building") return ["page:atlas", "Return to the build"]
   if (c.page === "audiences") return !st.au ? ["page:atlas", "Open Atlas B2B"] : ["restart", "Start again"]
   if (c.think) return null
@@ -1377,6 +1470,25 @@ export class Atlas {
     // are, and only its button takes them on: the page behind it does not change under it.
     if ((a === "newAtlas" || (a === "page" && v === "atlas")) && c.free && !c.freeSeen && c.page !== "atlas" && c.phase === "chat") {
       st.modal = "free"
+      return draw()
+    }
+    if (a === "csv") {
+      st.csv = +v
+      c.page = "csv"
+      return draw()
+    }
+    if (a === "verify") {
+      const i = st.csv
+      if (st.ver[i] !== "no") return
+      st.ver[i] = "run"
+      // The real check takes longer and ends with an email; here it is a few seconds.
+      this.later(4200, () => {
+        if (this.st.ver[i] !== "run") return
+        this.st.ver[i] = "yes"
+        const u = uploadOf(this.st, i)
+        this.host.toast("Addresses verified", num(u.recipients) + " deliverable recipients in " + u.name + ".")
+        draw()
+      })
       return draw()
     }
     if (a === "page") {

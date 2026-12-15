@@ -28,7 +28,7 @@ import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/compo
 import { Select } from "@/components/ui/select"
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table"
 import { Tooltip } from "@/components/ui/tooltip"
-import { OLD, letters, num, type State } from "@/lib/atlas"
+import { OLD, letters, num, uploadOf, type State } from "@/lib/atlas"
 import { cn } from "@/lib/utils"
 
 /*
@@ -85,7 +85,7 @@ export function AudiencesPage({ st, onAct }: { st: State; onAct: (action: string
       ? [{ id: "building", name: "New audience", source: "atlas" as const, recipients: null, updated: TODAY, created: TODAY, building: c.prog, held: c.pause ? (c.pause === "error" ? ("interrupted" as const) : ("paused" as const)) : undefined }]
       : []),
     ...ours.map(({ a, id }) => ({ id, name: a.name, source: "atlas" as const, recipients: letters(a), updated: TODAY, created: TODAY })),
-    ...OLD.map(([name, people, date]) => ({ id: name, name, source: "csv" as const, recipients: people, updated: date, created: date })),
+    ...OLD.map(([name, , date], i) => ({ id: name, name, source: "csv" as const, recipients: uploadOf(st, i).recipients, updated: date, created: date })),
   ]
 
   const query = search.trim().toLowerCase()
@@ -96,7 +96,9 @@ export function AudiencesPage({ st, onAct }: { st: State; onAct: (action: string
 
   const toggle = (id: string) => setPicked((now) => (now.includes(id) ? now.filter((value) => value !== id) : [...now, id]))
   const toggleAll = () => setPicked(allPicked ? chosen.filter((id) => !pickable.includes(id)) : [...new Set([...chosen, ...pickable])])
-  const open = (row: Row) => onAct(row.building !== undefined ? "page:atlas" : (ourAct(row.id) ?? "out"))
+  // An uploaded audience has a page of its own.
+  const upload = (id: string) => OLD.findIndex(([name]) => name === id)
+  const open = (row: Row) => onAct(row.building !== undefined ? "page:atlas" : (ourAct(row.id) ?? (upload(row.id) >= 0 ? "csv:" + upload(row.id) : "out")))
   // A campaign starts from the audience on its page: only the one last opened has it here.
   const campaign = (ids: string[]) => onAct(ids.length === 1 && ourAct(ids[0]) === "page:aud" ? "camp" : "out")
 
@@ -215,18 +217,14 @@ export function AudiencesPage({ st, onAct }: { st: State; onAct: (action: string
                           </TD>
                           <TD>
                             <span className="flex items-center gap-2">
-                              {atlas ? (
-                                <button
-                                  type="button"
-                                  data-next={building ? "page:atlas" : undefined}
-                                  onClick={() => open(row)}
-                                  className="focus-ring min-w-0 truncate rounded-xs text-left hover:underline hover:underline-offset-4"
-                                >
-                                  {row.name}
-                                </button>
-                              ) : (
-                                <span className="min-w-0 truncate">{row.name}</span>
-                              )}
+                              <button
+                                type="button"
+                                data-next={building ? "page:atlas" : undefined}
+                                onClick={() => open(row)}
+                                className="focus-ring min-w-0 truncate rounded-xs text-left hover:underline hover:underline-offset-4"
+                              >
+                                {row.name}
+                              </button>
                               {ours.some((x) => x.id === row.id && !x.a.saved) && (
                                 <Badge variant="outline" className="text-muted-foreground font-normal">
                                   Unsaved changes
@@ -280,7 +278,7 @@ export function AudiencesPage({ st, onAct }: { st: State; onAct: (action: string
                                     <IconPencil />
                                     Rename
                                   </MenuItem>
-                                  <MenuItem disabled={building} className={DISABLED_ITEM} onClick={() => (atlas ? open(row) : onAct("out"))}>
+                                  <MenuItem disabled={building} className={DISABLED_ITEM} onClick={() => open(row)}>
                                     <IconEye />
                                     Preview
                                   </MenuItem>

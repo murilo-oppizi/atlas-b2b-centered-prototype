@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react"
 
 import { AudiencePage } from "@/components/atlas/audience"
 import { AudiencesPage } from "@/components/atlas/audiences"
+import { UploadPage } from "@/components/atlas/upload"
 import { Composer, Thread } from "@/components/atlas/chat"
 import { Dialogs } from "@/components/atlas/dialogs"
 import { GoCard } from "@/components/atlas/go-card"
@@ -12,7 +13,7 @@ import { PrototypeStrip } from "@/components/prototype-strip"
 import { Header } from "@/components/shell/header"
 import { Sidebar } from "@/components/shell/sidebar"
 import { Toaster, toast } from "@/components/ui/toast"
-import { ACC, Atlas, HOME_ONLY, HOME_OR_OFFICE, NONE_ASK, NO_ONE_OUT, builtOf, num, refsOf, tokNow, buildTxt } from "@/lib/atlas"
+import { ACC, Atlas, HOME_ONLY, HOME_OR_OFFICE, NONE_ASK, NO_ONE_OUT, builtOf, num, refsOf, tokNow, buildTxt, uploadOf } from "@/lib/atlas"
 import { MOTION } from "@/lib/motion"
 import { cn } from "@/lib/utils"
 
@@ -126,6 +127,8 @@ export default function App() {
           >
             {page === "audiences" ? (
               <AudiencesPage st={st} onAct={act} />
+            ) : page === "csv" ? (
+              <UploadPage key={st.csv} u={uploadOf(st, st.csv)} onAct={act} />
             ) : page === "aud" && st.au ? (
               <AudiencePage
                 // Each audience is a page of its own: one does not keep another's state.

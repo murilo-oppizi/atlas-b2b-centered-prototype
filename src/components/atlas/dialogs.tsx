@@ -348,8 +348,8 @@ const FEATURES: [React.ReactNode, string, string][] = [
 
 /**
  * The welcome to Atlas B2B for a client whose first audience is free. It opens once, over the
- * start screen: the mark over a glow, the offer word by word, then what Atlas does, line by line,
- * and the button that leaves it for the field. Closed any way, it does not come back.
+ * start screen: the mark over a glow, the offer word by word, then what Atlas does and the
+ * button that leaves it for the field, together. Closed any way, it does not come back.
  */
 function FreeDialog({ st, onAct }: { st: State; onAct: (action: string) => void }) {
   const c = st.c
@@ -375,7 +375,7 @@ function FreeDialog({ st, onAct }: { st: State; onAct: (action: string) => void 
             Build it with Atlas, no tokens required.
           </DialogDescription>
         </div>
-        {/* The three come in together, as one block; the button after them. */}
+        {/* The three and the button come in together, as one block: same rise, same moment. */}
         <ul className="free-rise flex flex-col gap-4" style={{ animationDelay: "2200ms" }}>
           {FEATURES.map(([icon, title, text]) => (
             <li key={title} className="flex items-start gap-3">
@@ -387,7 +387,7 @@ function FreeDialog({ st, onAct }: { st: State; onAct: (action: string) => void 
             </li>
           ))}
         </ul>
-        <Button data-next="freeGo" className="free-rise w-full" style={{ animationDelay: "3000ms" }} onClick={() => onAct("freeGo")}>
+        <Button data-next="freeGo" className="free-rise w-full" style={{ animationDelay: "2200ms" }} onClick={() => onAct("freeGo")}>
           Build my first audience
         </Button>
       </DialogContent>
