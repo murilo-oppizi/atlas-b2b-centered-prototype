@@ -165,6 +165,9 @@ export const ACC: { n: string; tok: number; own?: boolean }[] = [
   { n: "Oppizi", tok: 9000, own: true },
 ]
 
+/** The person signed in to the client's account. */
+export const CLIENT_USER = "Jamie Rivera"
+
 export function accountLabel(i: number) {
   return ACC[i].n + (ACC[i].own ? " · our own account" : " · USA")
 }
@@ -345,6 +348,12 @@ export type Audience = {
    * audience like any other: it keeps no tie to the one it came from.
    */
   seg?: boolean
+  /** When it was made, as the page writes it: "Dec 16, 2026, 11:20 AM". */
+  made: string
+  /** The line saying its home-only segment was made was closed: it is not shown again. */
+  segSeen?: boolean
+  /** The line offering to make a home-only segment was closed: it is not shown again. */
+  tipSeen?: boolean
   /**
    * The audience of a build that was stopped: only the people found by then, at the companies
    * searched by then. Its counts are these, in place of the scenario's.
@@ -544,11 +553,17 @@ export function partOf(sc: ScenarioKey, cut: number, co: number) {
   return { n: cut, home: cells.filter((k) => k === "h").length, out: cells.filter((k) => k === "x").length, co }
 }
 
+/** Now, written as an audience's creation time is: "Dec 16, 2026, 11:20 AM". */
+function stamp() {
+  const d = new Date()
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) + ", " + d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })
+}
+
 function newAud(sc: ScenarioKey, mode: Mode = "both", free = false, part?: Audience["part"]): Audience {
   const s = part ?? SC[sc]
   const office = s.n - s.home - s.out
   return {
-    sc, view: sc, comm: false, rm: {}, pick: {}, mode, q: "", lvl: "all", page: 1, name: NAME0, tok: s.n, part,
+    sc, view: sc, comm: false, rm: {}, pick: {}, mode, q: "", lvl: "all", page: 1, name: NAME0, tok: s.n, part, made: stamp(),
     think: false, sent: false, tried: false, err: false, undo: null, saved: true, boot: false, file: null, chat: false, comp: "Remove the communications people.",
     dock: [
       A([
@@ -1513,6 +1528,14 @@ export class Atlas {
       next.lvl = "all"
       next.page = 1
       c.page = "aud"
+      return draw()
+    }
+    if (a === "tipSeen") {
+      if (st.au) st.au.tipSeen = true
+      return draw()
+    }
+    if (a === "segSeen") {
+      if (st.au) st.au.segSeen = true
       return draw()
     }
     if (a === "segment") {

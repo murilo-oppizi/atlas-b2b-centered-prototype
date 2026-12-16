@@ -59,6 +59,8 @@
   --color-warning-border: var(--ds-status-warning-border);
   --color-warning-solid: var(--ds-status-warning-solid);
   --color-warning-subtle: var(--ds-status-warning-subtle);
+  --color-info-border: var(--ds-status-info-border);
+  --color-info-subtle: var(--ds-status-info-subtle);
 
   --color-white-10: var(--ds-alpha-white-10);
 

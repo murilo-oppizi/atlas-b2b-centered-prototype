@@ -58,7 +58,7 @@ function Clients({ rows, onAct }: { rows: Row[]; onAct: (action: string) => void
         </THead>
         <TBody>
           {shown.map(({ a, i, info, built }) => (
-            <TR key={a.n}>
+            <TR key={a.n} still>
               <TD className="whitespace-nowrap">
                 <span className="flex flex-col">
                   <span className="text-foreground font-medium">{a.n}</span>

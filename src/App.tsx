@@ -91,6 +91,14 @@ function answersOf(c: Client, act: (action: string) => void) {
   return undefined
 }
 
+/** A lasting key for each audience object: the same audience keeps its page, another gets a new one. */
+const KEYS = new WeakMap<object, number>()
+let nextKey = 0
+function keyOf(a: object) {
+  if (!KEYS.has(a)) KEYS.set(a, nextKey++)
+  return KEYS.get(a)
+}
+
 const CLIENT_NAMES = Object.fromEntries(JUMPS) as Record<string, string>
 const OPS_NAMES = Object.fromEntries(OPS_JUMPS) as Record<string, string>
 
@@ -240,11 +248,14 @@ export default function App() {
               <UploadPage key={st.csv} u={uploadOf(st, st.csv)} onAct={act} />
             ) : page === "aud" && st.au ? (
               <AudiencePage
-                // Each audience is a page of its own: one does not keep another's state.
-                key={st.others.length + "/" + (st.au.seg ? "s" : "b")}
+                // Each audience is a page of its own: one does not keep another's state. Keyed by the
+                // audience itself, so making a segment from it leaves its page (and its scroll) as it is.
+                key={keyOf(st.au)}
                 a={st.au}
                 history={st.au.seg ? undefined : c.msgs}
+                segAt={st.au.seg ? -1 : st.others.findIndex((x) => x.seg)}
                 balance={c.tokens}
+                account={ACC[st.acc].n}
                 onAct={act}
                 onName={(value) => atlas.setName(value)}
                 onSearch={(value) => atlas.setSearch(value)}

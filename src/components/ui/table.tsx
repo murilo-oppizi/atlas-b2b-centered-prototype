@@ -33,6 +33,7 @@ export function TBody({ children }: { children: React.ReactNode }) {
 export function TR({
   selected,
   onClick,
+  still,
   className,
   children,
 }: {
@@ -40,13 +41,15 @@ export function TR({
   className?: string
   /** The whole row opens something. */
   onClick?: () => void
+  /** No grey on hover: the row as a whole does nothing, only the controls in it do. */
+  still?: boolean
   children: React.ReactNode
 }) {
   return (
     <tr
       onClick={onClick}
       aria-selected={selected || undefined}
-      className={cn("border-b transition-colors [tbody>&]:hover:bg-muted", selected && "bg-muted", onClick && "cursor-pointer", className)}
+      className={cn("border-b transition-colors", !still && "[tbody>&]:hover:bg-muted", selected && "bg-muted", onClick && "cursor-pointer", className)}
     >
       {children}
     </tr>

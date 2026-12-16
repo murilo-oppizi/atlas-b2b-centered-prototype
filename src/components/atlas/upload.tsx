@@ -79,7 +79,7 @@ export function UploadPage({ u, onAct }: { u: Upload; onAct: (action: string) =>
   ]
 
   return (
-    <div className="quiet-scrollbar flex min-w-0 flex-1 flex-col gap-5 overflow-x-hidden overflow-y-auto p-8 max-[760px]:p-4">
+    <div className="quiet-scrollbar flex min-w-0 flex-1 flex-col gap-5 overflow-x-hidden overflow-y-auto p-10 max-[760px]:p-4">
       <div className="-mb-3 flex shrink-0">
         <button
           type="button"
@@ -177,7 +177,7 @@ export function UploadPage({ u, onAct }: { u: Upload; onAct: (action: string) =>
       )}
 
       {/* The rows of the file in a card of their own, as "Your audiences" is on the list: its title, its toolbar, its table. */}
-      <Card className="shrink-0 gap-4 p-[23px]">
+      <Card className="shrink-0 gap-6 p-[23px]">
       <h2 className="text-lg leading-7 font-medium">Recipients</h2>
       <div className="flex shrink-0 flex-wrap items-center gap-2">
         <Input

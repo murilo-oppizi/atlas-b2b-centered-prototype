@@ -1,4 +1,4 @@
-import { IconChevronRight, IconHome, IconListCheck, IconMessageCircle, IconInfoCircle } from "@tabler/icons-react"
+import { IconChevronRight, IconHome, IconListCheck, IconMessageCircle, IconInfoCircle, IconTag, IconUsers } from "@tabler/icons-react"
 
 import { Fragment, useState } from "react"
 
@@ -58,15 +58,24 @@ function SegmentDialog({ st, onAct }: { st: State; onAct: (action: string) => vo
         <div className="flex flex-col gap-1.5">
           <DialogTitle className="pr-10 text-lg leading-7 font-medium">Create a home-only segment?</DialogTitle>
           <DialogDescription className="text-muted-foreground text-sm text-pretty">
-            A new audience with only the people matched to a home address. No tokens used.
+            Only the people matched to a home address, saved as a new audience. No tokens used.
           </DialogDescription>
         </div>
-        <DetailRows
-          rows={[
-            ["Name", segName(st)],
-            ["People", num(counts(a).home) + " of " + num(counts(a).n)],
-          ]}
-        />
+        {/* The dialogs' label-and-value lines, each label after its icon, with more room than the dense ones. */}
+        <dl className="flex flex-col text-sm">
+          {([
+            [<IconTag />, "Name", segName(st)],
+            [<IconUsers />, "People", num(counts(a).home) + " of " + num(counts(a).n)],
+          ] as const).map(([icon, name, value]) => (
+            <div key={name} className="grid grid-cols-[120px_minmax(0,1fr)] gap-4 border-t py-3">
+              <dt className="text-muted-foreground flex items-center gap-1.5 [&_svg]:size-3.5">
+                {icon}
+                {name}
+              </dt>
+              <dd className="tabular-nums">{value}</dd>
+            </div>
+          ))}
+        </dl>
         <div className="flex justify-end gap-2">
           <Button variant="outline" onClick={() => onAct("close")}>
             Cancel

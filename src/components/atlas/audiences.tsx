@@ -207,7 +207,7 @@ export function AudiencesPage({ st, onAct }: { st: State; onAct: (action: string
                       const building = row.building !== undefined
                       const atlas = row.source === "atlas"
                       return (
-                        <TR key={row.id} selected={chosen.includes(row.id)}>
+                        <TR key={row.id} selected={chosen.includes(row.id)} still>
                           <TD className="w-10 px-3 first:pl-3">
                             <span className="flex">
                               <Checkbox

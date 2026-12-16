@@ -16,7 +16,7 @@ import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table"
 import { Tabs } from "@/components/ui/tabs"
 import { Tooltip } from "@/components/ui/tooltip"
 import { EASE_ENTER, MOTION } from "@/lib/motion"
-import { ADD, PAGE_SIZE, counts, destOf, denseNote, denseOf, denseTitle, letters, listOf, num, type Audience, type Dest, type Level, type Msg, type Person, type SortKey } from "@/lib/atlas"
+import { ADD, CLIENT_USER, PAGE_SIZE, counts, destOf, denseNote, denseOf, denseTitle, letters, listOf, num, type Audience, type Dest, type Level, type Msg, type Person, type SortKey } from "@/lib/atlas"
 import { cn } from "@/lib/utils"
 
 /** Where a person's letter goes. "l": at the office, but the audience mails homes only. */
@@ -185,8 +185,14 @@ export function AudiencePage({
   onComp,
   onAttach,
   balance,
+  account,
+  segAt = -1,
 }: {
   a: Audience
+  /** Where its home-only segment is among the client's other audiences, once made; -1 before. */
+  segAt?: number
+  /** The name of the client's account the audience belongs to. */
+  account: string
   /** The conversation this audience was built in, shown above what is said about it since. */
   history?: Msg[]
   onAct: (action: string) => void
@@ -232,7 +238,7 @@ export function AudiencePage({
       <div
         ref={column}
         className={cn(
-          "quiet-scrollbar flex min-w-0 flex-1 flex-col gap-5 overflow-x-hidden overflow-y-auto p-8 max-[760px]:overflow-visible max-[760px]:p-4",
+          "quiet-scrollbar flex min-w-0 flex-1 flex-col gap-5 overflow-x-hidden overflow-y-auto p-10 max-[760px]:overflow-visible max-[760px]:p-4",
           intro && "fade-in"
         )}
       >
@@ -347,13 +353,10 @@ export function AudiencePage({
             </Tooltip>
           </div>
         </div>
-        {/* Where it comes from and what it cost. The counts are in the cards, once. */}
-        {a.seg ? (
-          // A segment is an audience of its own: it says what it is, and names no other audience.
-          <p className="text-muted-foreground text-sm">Home-only segment</p>
-        ) : (
-          <p className="text-muted-foreground text-sm">{a.by === "ops" ? "Built by Oppizi with Atlas B2B for " + num(a.tok) + " tokens" : a.tok ? "Built with Atlas B2B for " + num(a.tok) + " tokens" : "Built with Atlas B2B · Free"}</p>
-        )}
+        {/* Who made it, for which account, and when: as an audience in Core says it. */}
+        <p className="text-muted-foreground text-sm">
+          Created by {a.by === "ops" ? "Oppizi" : CLIENT_USER} at {account} · {a.made}
+        </p>
         </div>
 
         {/* Four figures, each said once on the page. They are still when the page opens and move when the audience changes. */}
@@ -389,6 +392,9 @@ export function AudiencePage({
           </div>
         )}
 
+        {/* The people in a card of their own, as the rows of an uploaded file are: its title, its toolbar, its table. */}
+        <Card className="shrink-0 gap-6 p-[23px]">
+        <h2 className="text-lg leading-7 font-medium">People</h2>
         {picks.length ? (
           <div className="flex min-h-9 flex-wrap items-center gap-2">
             <span className="mr-1 text-sm font-medium">{picks.length} selected</span>
@@ -416,6 +422,56 @@ export function AudiencePage({
                 <Tabs aria-label="Where the letter goes" value={a.lvl} onValueChange={(value) => onAct("lvl:" + value)} options={places} />
               </div>
             )}
+          </div>
+        )}
+
+        {/*
+          With "Home" picked, the way to keep those people as an audience of their own: the same dialog
+          as the menu's. Once made, the line says so and opens it. Not on a segment, and not when the
+          audience already sends to homes only.
+        */}
+        {a.lvl === "h" && !a.seg && a.mode !== "home" && !picks.length && !(segAt < 0 ? a.tipSeen : a.segSeen) && (
+          <div className="bg-info-subtle border-info-border flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border px-4 py-3 text-sm text-[var(--ds-status-info-subtle-foreground)]">
+            {segAt < 0 ? (
+              <>
+                <IconHome className="size-4 shrink-0" aria-hidden />
+                <p className="min-w-0 flex-1 text-pretty">
+                  <span className="font-medium">Only sending to homes?</span> Create a home-only segment with these {num(k.home)} people. No tokens used.
+                </p>
+                {/* A ghost button in the bar's own blue: its hover is a tint of that blue, not the grey of the page. */}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="text-inherit hover:bg-[color-mix(in_srgb,currentColor_10%,transparent)] hover:text-inherit"
+                  onClick={() => onAct("segment")}
+                >
+                  Create segment
+                </Button>
+              </>
+            ) : (
+              <>
+                <IconCheck className="size-4 shrink-0" aria-hidden />
+                <p className="min-w-0 flex-1 font-medium">Home-only segment created</p>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="text-inherit hover:bg-[color-mix(in_srgb,currentColor_10%,transparent)] hover:text-inherit"
+                  onClick={() => onAct("swap:" + segAt)}
+                >
+                  Open
+                </Button>
+              </>
+            )}
+            {/* Either line can be closed for good: the offer, or the word that the segment was made. */}
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Dismiss"
+              className="-mr-2 text-inherit hover:bg-[color-mix(in_srgb,currentColor_10%,transparent)] hover:text-inherit"
+              onClick={() => onAct(segAt < 0 ? "tipSeen" : "segSeen")}
+            >
+              <IconX />
+            </Button>
           </div>
         )}
 
@@ -492,6 +548,7 @@ export function AudiencePage({
           {/* Nothing to page through when everyone fits on one page. */}
           {pages > 1 && <Pagination page={page} count={pages} onPage={(p) => onAct("goto:" + p)} />}
         </div>
+        </Card>
       </div>
 
       {/* Atlas is on the right of the audience, as the assistant of the rest of the app is: the
