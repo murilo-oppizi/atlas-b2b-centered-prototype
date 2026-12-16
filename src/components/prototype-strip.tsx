@@ -3,10 +3,19 @@ import { IconCheck, IconChevronDown, IconRefresh } from "@tabler/icons-react"
 
 import { Button } from "@/components/ui/button"
 import { Menu, MenuContent, MenuItem, MenuGroup, MenuSeparator, MenuTrigger } from "@/components/ui/menu"
-import { JUMPS, JUMP_MENUS, nextOf, nextText, whereOf, type State } from "@/lib/atlas"
 import { cn } from "@/lib/utils"
 
-const NAMES = Object.fromEntries(JUMPS) as Record<string, string>
+export type Side = "client" | "ops"
+
+/** What the strip shows of the side on screen: its states in their menus, where it is, and its next step. */
+export type StripStory = {
+  menus: { name: string; groups: { label: string; items: string[] }[] }[]
+  names: Record<string, string>
+  where: string
+  next: [string, string] | null
+  /** What is typed before a step that sends a message. */
+  text: (action: string) => string
+}
 
 const wait = (ms: number) => new Promise<void>((done) => window.setTimeout(done, ms))
 const shown = (el: Element) => (el as HTMLElement).offsetParent !== null
@@ -21,6 +30,8 @@ function fieldOf(action: string) {
 
 /** The control of the page that a step of the story clicks: a dialog's own before the page's. */
 function controlOf(action: string) {
+  // A step of the ops side's conversation is the conversation's own: the same controls.
+  action = action.replace(/^chat:/, "")
   if (action.startsWith("send:")) return fieldOf(action).send
   // A ready answer under the field: the button that says it.
   if (action.startsWith("answer:")) return [...document.querySelectorAll<HTMLElement>("main button")].find((b) => b.textContent?.trim() === action.slice(7).replace(/\.$/, "")) ?? null
@@ -37,17 +48,21 @@ function controlOf(action: string) {
  * the library's tokens for everything inside it.
  */
 export function PrototypeStrip({
-  st,
+  side,
+  onSide,
+  story,
   onAct,
   onType,
 }: {
-  st: State
+  /** Whose app is on screen: the client's, or Oppizi's own. */
+  side: Side
+  onSide: (side: Side) => void
+  story: StripStory
   onAct: (action: string) => void
   /** Write in a chat field, as the client would: "c" the conversation, "d" the chat beside the audience. */
   onType: (field: "c" | "d", value: string) => void
 }) {
-  const next = nextOf(st)
-  const where = whereOf(st)
+  const { next, where, names: NAMES } = story
   /** The step being played: "Next" waits for it. */
   const [playing, setPlaying] = useState(false)
   const alive = useRef(true)
@@ -65,12 +80,13 @@ export function PrototypeStrip({
   const play = async (action: string) => {
     if (playing) return
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    const text = nextText(st, action)
+    const inner = action.replace(/^chat:/, "")
+    const text = story.text(inner)
     if (calm || (!text && !controlOf(action))) return onAct(action)
     setPlaying(true)
     if (text) {
-      const key = action.slice(5) as "c" | "d"
-      const { field } = fieldOf(action)
+      const key = inner.slice(5) as "c" | "d"
+      const { field } = fieldOf(inner)
       field?.scrollIntoView({ block: "nearest", behavior: "smooth" })
       field?.focus({ preventScroll: true })
       // A long message is typed no slower than a short one: about a second at most.
@@ -100,13 +116,26 @@ export function PrototypeStrip({
       className="bg-background text-foreground relative z-[55] flex min-h-12 shrink-0 flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2 text-sm"
     >
       <span className="font-semibold">Prototype</span>
-      <span className="text-muted-foreground">Client in OS</span>
+      {/* The two apps of the prototype: the client's, and Oppizi's own, where the same audience is built for a team. */}
+      <div role="group" aria-label="Who is using it" className="bg-accent/60 flex h-8 items-center gap-0.5 rounded-lg p-0.5">
+        {(["client", "ops"] as const).map((key) => (
+          <button
+            key={key}
+            type="button"
+            aria-pressed={side === key}
+            onClick={() => onSide(key)}
+            className={cn("focus-ring h-7 rounded-md px-2.5 text-xs font-medium whitespace-nowrap transition-colors", side === key ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground")}
+          >
+            {key === "client" ? "Client in OS" : "Ops in Core"}
+          </button>
+        ))}
+      </div>
       {/*
         The states, in a menu each. The menu that holds the state on screen says its name; the other
         only says what it is for. The state on screen is checked in its menu.
       */}
       <div className="flex min-w-0 flex-1 flex-wrap gap-1" role="group" aria-label="Jump to a state">
-        {JUMP_MENUS.map((menu) => {
+        {story.menus.map((menu) => {
           const here = menu.groups.some((group) => group.items.includes(where))
           return (
             <Menu key={menu.name}>

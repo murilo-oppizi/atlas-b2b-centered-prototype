@@ -50,44 +50,16 @@ export function Item({
     )
   return (
     <li className="flex flex-col">
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="focus-ring -m-1 flex cursor-pointer items-center gap-3 rounded-md p-1 text-left">
-        {tile}
+      {/* Aligned at the top, so that the title and the line under it stay where they are when the item opens. */}
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="focus-ring -m-1 flex cursor-pointer items-start gap-3 rounded-md p-1 text-left">
+        <span className="mt-0.5 flex shrink-0">{tile}</span>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-sm font-medium">{title}</span>
-          {/* The short line is for the closed item: open, it folds away as the full lines come in under it, so nothing is said twice. */}
-          <span
-            className={cn(
-              "grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none",
-              open ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr] opacity-100",
-            )}
-          >
-            <span className="text-muted-foreground flex min-h-0 min-w-0 gap-1 overflow-hidden text-xs">
-              <span className="truncate">{note}</span>
-              <span className="shrink-0">· {more.length} more</span>
-            </span>
-          </span>
+          {/* The same text closed and open, in the same place: closed it is one line, cut with an ellipsis; open it runs on in full. */}
+          <span className={cn("text-muted-foreground text-xs", open ? "text-pretty" : "truncate")}>{[note, ...more.map((line) => line[0].toLowerCase() + line.slice(1))].filter(Boolean).join(", ")}</span>
         </span>
-        <IconChevronDown className={cn("text-muted-foreground size-4 shrink-0 transition-transform duration-200 ease-out motion-reduce:transition-none", open && "rotate-180")} />
+        <IconChevronDown className={cn("text-muted-foreground mt-2.5 size-4 shrink-0 transition-transform duration-200 ease-out motion-reduce:transition-none", open && "rotate-180")} />
       </button>
-      {/*
-        Under the title, in line with it: every condition in full, one to a line. The row grows to
-        its height and back, so the items under it move with it and nothing jumps.
-      */}
-      <div
-        inert={!open}
-        className={cn(
-          "grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none",
-          open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
-        )}
-      >
-        <ul className="text-muted-foreground flex min-h-0 flex-col gap-1 overflow-hidden pl-11 text-xs">
-          {[note, ...more].filter(Boolean).map((line, i) => (
-            <li key={line} className={cn(i === 0 && "pt-1")}>
-              {line}
-            </li>
-          ))}
-        </ul>
-      </div>
     </li>
   )
 }
@@ -98,9 +70,9 @@ const FUNCTIONS = "Marketing, brand, communications, growth"
  * One of the card's two panels, as the stages of the build and the figures of the audience are:
  * what it is, its number large with its unit, then what belongs to it.
  */
-function Panel({ label, value, unit, tag, children }: { label: string; value: string; unit: React.ReactNode; /** A badge on the label's line, at the right. */ tag?: React.ReactNode; children: React.ReactNode }) {
+export function Panel({ label, value, unit, tag, children, className }: { className?: string; label: string; value: string; unit: React.ReactNode; /** A badge on the label's line, at the right. */ tag?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="flex min-w-0 flex-col gap-3 rounded-lg border p-4">
+    <div className={cn("flex min-w-0 flex-col gap-3 rounded-lg border p-4", className)}>
       {/* The badge is on the label's line, at its right: the line keeps its height with or without it. */}
       <div className="flex h-5 items-center justify-between gap-2">
         <p className="text-muted-foreground truncate text-sm">{label}</p>
@@ -125,7 +97,10 @@ export function Limit({
   min,
   max,
   onChange,
+  note,
 }: {
+  /** A line under the range: what happens at the limit. */
+  note?: string
   label: string
   value: number
   min: number
@@ -157,6 +132,7 @@ export function Limit({
         aria-valuetext={num(value) + " tokens"}
         onChange={(e) => onChange?.(Number(e.target.value))}
       />
+      {note && <p className="text-muted-foreground text-xs">{note}</p>}
     </div>
   )
 }
@@ -167,7 +143,24 @@ export function Limit({
  * client agrees to on the final go, and what the Plan step shows again once the build has started:
  * one component, so the two never differ. `balance` is the balance the cost is taken from.
  */
-export function PlanPanels({ c, own, balance, onAct }: { c: Client; own: boolean; balance: number; /** On the final go, where the limit can be moved. */ onAct?: (action: string) => void }) {
+export function PlanPanels({
+  c,
+  own,
+  balance,
+  onAct,
+  payer,
+  cost,
+}: {
+  /** In Core, the team whose tokens pay: the cost panel names it, since Oppizi has a cost of its own. */
+  payer?: string
+  /** In Core, where the cost is Oppizi's own: the panel shown in place of the token cost. */
+  cost?: React.ReactNode
+  c: Client
+  own: boolean
+  balance: number
+  /** On the final go, where the limit can be moved. */
+  onAct?: (action: string) => void
+}) {
   const est = estOf(c)
   // Once the build has started its limit is the one of the go.
   const lim = onAct ? limOf(c) : (c.lim ?? limOf(c))
@@ -199,23 +192,26 @@ export function PlanPanels({ c, own, balance, onAct }: { c: Client; own: boolean
         Here the number is the cost; under a line, what a token buys and the balance after, with the
         balance as a bar (filled with what is left, the pale end is what this build takes).
       */}
-      {c.free ? (
+      {cost ?? (c.free ? (
         // The client's first audience: the cost is "Free", with what it would have been struck out
         // beside it. The balance is whole before and after, so its bar is full.
         <Panel label="Estimated cost" value="Free" unit={<s>{"~" + num(est) + " tokens"}</s>}>
           <div className="flex min-w-0 flex-col gap-3 border-t pt-3">
             <ul className="flex min-w-0 flex-col gap-3">
               <Item icon={<IconGift />} title="Your first audience is free" />
-              <Item icon={<IconWallet />} title={num(balance) + " tokens left after"} note="Your balance is not used" />
+              <Item icon={<IconWallet />} title="No tokens used" note={"Your balance stays at " + num(balance) + " tokens"} />
             </ul>
-            <div role="img" aria-label="Your whole balance is left after this build" className="flex h-2">
-              <div className="bg-primary h-full w-full rounded-full" />
-            </div>
+            {/* The bar is the balance, whole: with none there is nothing to draw. */}
+            {balance > 0 && (
+              <div role="img" aria-label="Your whole balance is left after this build" className="flex h-2">
+                <div className="bg-primary h-full w-full rounded-full" />
+              </div>
+            )}
           </div>
         </Panel>
       ) : (
       <Panel
-        label="Estimated cost"
+        label={payer ? "Cost to " + payer : "Estimated cost"}
         value={"~" + num(est)}
         unit="tokens"
         // The balance does not cover the estimate: said on the line of the label.
@@ -230,7 +226,7 @@ export function PlanPanels({ c, own, balance, onAct }: { c: Client; own: boolean
       >
         <div className="flex min-w-0 flex-col gap-3 border-t pt-3">
           <ul className="flex min-w-0 flex-col gap-3">
-            <Item icon={<IconCoins />} title="1 token per person found" note={"Address matching included" + (own ? " · at cost (our own account)" : "")} />
+            <Item icon={<IconCoins />} title="1 token per person found" note={payer ? "From their balance of " + num(balance) + " tokens" : "Address matching included" + (own ? " · at cost (our own account)" : "")} />
           </ul>
           {/*
             The estimate is a guess; this is the most the build can take. The search waits when it gets there.
@@ -242,10 +238,11 @@ export function PlanPanels({ c, own, balance, onAct }: { c: Client; own: boolean
             min={onAct ? range.min : Math.min(lim, range.min)}
             max={onAct ? range.max : Math.max(lim, range.max)}
             onChange={onAct && ((v) => onAct("lim:" + v))}
+            note={payer ? "The build stops if it reaches " + num(lim) + " tokens." : undefined}
           />
         </div>
       </Panel>
-      )}
+      ))}
     </div>
   )
 }

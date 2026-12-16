@@ -53,7 +53,15 @@ export function Start({
   leaving,
   free = false,
   audiences,
+  title = "Who do you want to reach?",
+  lede,
+  ideas = IDEAS,
 }: {
+  /** The examples under the field. */
+  ideas?: typeof IDEAS
+  /** The question of the screen, and the line under it: Oppizi's own people are asked about a team. */
+  title?: string
+  lede?: string
   /** The audiences that can be named with "@". */
   audiences?: AudienceRef[]
   /** The client's first audience with Atlas, which is free: the screen says so. */
@@ -84,11 +92,11 @@ export function Start({
             First audience free
           </Badge>
         )}
-        <h1 className={cn("text-[32px] leading-10 font-semibold tracking-tight text-balance", free ? "mt-3" : "mt-6")}>Who do you want to reach?</h1>
+        <h1 className={cn("text-[32px] leading-10 font-semibold tracking-tight text-balance", free ? "mt-3" : "mt-6")}>{title}</h1>
         <p className="text-muted-foreground mx-auto mt-2 max-w-[470px] text-base">
-          {free
+          {lede ?? (free
             ? "Describe the companies and the people. You review the plan before anything runs."
-            : "Describe the companies and the people. You review the plan and the tokens before anything runs."}
+            : "Describe the companies and the people. You review the plan and the tokens before anything runs.")}
         </p>
 
         <div
@@ -150,7 +158,7 @@ export function Start({
         </div>
 
         <div className="mt-4 grid grid-cols-3 gap-2 text-left max-sm:grid-cols-1">
-          {IDEAS.map((idea) => {
+          {ideas.map((idea) => {
             const Icon = ICONS[idea.icon]
             return (
               <button

@@ -1,4 +1,4 @@
-import { IconChevronRight, IconHome, IconListCheck, IconMessageCircle } from "@tabler/icons-react"
+import { IconChevronRight, IconHome, IconListCheck, IconMessageCircle, IconInfoCircle } from "@tabler/icons-react"
 
 import { Fragment, useState } from "react"
 
@@ -390,6 +390,10 @@ function FreeDialog({ st, onAct }: { st: State; onAct: (action: string) => void 
         <Button data-next="freeGo" className="free-rise w-full" style={{ animationDelay: "2200ms" }} onClick={() => onAct("freeGo")}>
           Build my first audience
         </Button>
+        <p className="free-rise text-muted-foreground -mt-2 flex items-center justify-center gap-1.5 text-xs [&_svg]:size-3.5" style={{ animationDelay: "2200ms" }}>
+          <IconInfoCircle aria-hidden />
+          A limit of 6,000 tokens applies.
+        </p>
       </DialogContent>
     </Dialog>
   )

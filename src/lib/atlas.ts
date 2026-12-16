@@ -232,7 +232,7 @@ const pre = (n: number) => (n < END - 1 ? TALK[n].pre : "")
 const isHomeOnly = (t: string) => /home only|only (at |to )?(their )?homes?|leave (them|that|those)|no letter|skip/i.test(t)
 
 export const IDEAS: { icon: "target" | "chart" | "building"; text: string }[] = [
-  { icon: "target", text: "Marketing directors at our 50 target accounts" },
+  { icon: "target", text: "Marketing directors at a list of 50 target accounts" },
   { icon: "chart", text: "Marketing leaders at US software companies" },
   { icon: "building", text: "Brand teams at retailers opening new stores" },
 ]
@@ -354,6 +354,8 @@ export type Audience = {
   dense?: { kept?: boolean }
   /** Few of its people were matched to a home: most rows are offices, and many have no address. */
   low?: boolean
+  /** Oppizi's own people built it for the client, in Core, and delivered it. */
+  by?: "ops"
 }
 
 export type Modal = null | "camp2" | "tokens" | "segment" | "free" | "stop" | "limit" | "dense"
@@ -1234,6 +1236,8 @@ export function at(key: Jump, old: State): State {
   }
   if (key === "free" || key === "freego" || key === "freeready" || key === "freelist") {
     c.free = true
+    // A client new to Atlas B2B has bought no tokens yet: the free audience is built on an empty balance.
+    c.tokens = c.tok0 = 0
     // From the list, "Build with Atlas B2B" opens the start screen, and its opening plays there.
     if (key === "freelist") c.page = "audiences"
     if (key === "freego" || key === "freeready") c.freeSeen = true
@@ -1401,6 +1405,26 @@ export class Atlas {
     // Still free if nothing was built with it: a conversation left before the go does not use it up.
     this.st.c.free = old.free && old.phase === "chat"
     this.st.c.freeSeen = old.freeSeen
+  }
+
+  /**
+   * An audience built by Oppizi's own people, in Core, is delivered to a team: it is in that
+   * team's audiences, as one they built themselves would be, and its search is paid with their tokens.
+   */
+  receive(team: number, sc: ScenarioKey, mode: Mode, name: string = NAME0) {
+    const st = this.st
+    this.stop()
+    if (st.acc !== team || st.c.phase === "building") {
+      st.acc = team
+      st.c = freshClient()
+      st.c.tokens = ACC[team].tok
+    }
+    st.c.tokens = st.c.tok0 = Math.max(0, st.c.tokens - SC[sc].n)
+    st.au = { ...newAud(sc, mode), name, by: "ops" }
+    st.others = []
+    st.modal = null
+    st.c.page = "audiences"
+    this.picked = null
   }
 
   setComp(k: "c" | "d", v: string) {

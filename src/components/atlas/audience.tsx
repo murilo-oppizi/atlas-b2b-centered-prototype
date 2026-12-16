@@ -351,7 +351,7 @@ export function AudiencePage({
           // A segment is an audience of its own: it says what it is, and names no other audience.
           <p className="text-muted-foreground text-sm">Home-only segment</p>
         ) : (
-          <p className="text-muted-foreground text-sm">{a.tok ? "Built with Atlas B2B for " + num(a.tok) + " tokens" : "Built with Atlas B2B · Free"}</p>
+          <p className="text-muted-foreground text-sm">{a.by === "ops" ? "Built by Oppizi with Atlas B2B for " + num(a.tok) + " tokens" : a.tok ? "Built with Atlas B2B for " + num(a.tok) + " tokens" : "Built with Atlas B2B · Free"}</p>
         )}
         </div>
 

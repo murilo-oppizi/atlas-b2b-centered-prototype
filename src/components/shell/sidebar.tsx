@@ -70,7 +70,7 @@ const SECTIONS: { title: string | null; items: Item[] }[] = [
 const SETTINGS: Item = { label: "Settings", icon: IconSettings }
 
 /** The Oppizi wordmark with its bird, from the Sidebar component. */
-function Logo({ iconOnly }: { iconOnly: boolean }) {
+export function Logo({ iconOnly }: { iconOnly: boolean }) {
   return (
     <svg
       width={iconOnly ? 15 : 92}

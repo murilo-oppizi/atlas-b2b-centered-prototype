@@ -56,6 +56,8 @@ type Row = {
   building?: number
   /** The build waits for the client: out of tokens, at its limit, or interrupted. */
   held?: "paused" | "interrupted"
+  /** Oppizi's own people built it and delivered it. */
+  ops?: boolean
 }
 
 const SOURCE_LABEL: Record<SourceKey, string> = { csv: "File Upload", atlas: "Atlas B2B" }
@@ -84,7 +86,7 @@ export function AudiencesPage({ st, onAct }: { st: State; onAct: (action: string
     ...(c.phase === "building"
       ? [{ id: "building", name: "New audience", source: "atlas" as const, recipients: null, updated: TODAY, created: TODAY, building: c.prog, held: c.pause ? (c.pause === "error" ? ("interrupted" as const) : ("paused" as const)) : undefined }]
       : []),
-    ...ours.map(({ a, id }) => ({ id, name: a.name, source: "atlas" as const, recipients: letters(a), updated: TODAY, created: TODAY })),
+    ...ours.map(({ a, id }) => ({ id, name: a.name, source: "atlas" as const, ops: a.by === "ops", recipients: letters(a), updated: TODAY, created: TODAY })),
     ...OLD.map(([name, , date], i) => ({ id: name, name, source: "csv" as const, recipients: uploadOf(st, i).recipients, updated: date, created: date })),
   ]
 
@@ -243,7 +245,7 @@ export function AudiencesPage({ st, onAct }: { st: State; onAct: (action: string
                                 ))}
                             </span>
                           </TD>
-                          <TD className="text-muted-foreground whitespace-nowrap">{SOURCE_LABEL[row.source]}</TD>
+                          <TD className="text-muted-foreground whitespace-nowrap">{SOURCE_LABEL[row.source]}{row.ops ? " · built by Oppizi" : ""}</TD>
                           <TD className="whitespace-nowrap tabular-nums">{row.recipients === null ? "—" : num(row.recipients)}</TD>
                           <TD className="text-muted-foreground whitespace-nowrap">{row.updated}</TD>
                           <TD className="text-muted-foreground whitespace-nowrap">{row.created}</TD>

@@ -9,11 +9,18 @@ import { GoCard } from "@/components/atlas/go-card"
 import { still } from "@/components/atlas/num"
 import { SidePanel } from "@/components/atlas/plan"
 import { Start } from "@/components/atlas/start"
-import { PrototypeStrip } from "@/components/prototype-strip"
+import { OpsAudience, OpsDialogs } from "@/components/ops/audience"
+import { AddClient, AddTokens, RemoveClient } from "@/components/ops/add-client"
+import { OpsGoCard } from "@/components/ops/go-card"
+import { OpsList } from "@/components/ops/list"
+import { Crumbs } from "@/components/ops/parts"
+import { PrototypeStrip, type Side, type StripStory } from "@/components/prototype-strip"
+import { CoreSidebar } from "@/components/shell/core-sidebar"
 import { Header } from "@/components/shell/header"
 import { Sidebar } from "@/components/shell/sidebar"
 import { Toaster, toast } from "@/components/ui/toast"
-import { ACC, Atlas, HOME_ONLY, HOME_OR_OFFICE, NONE_ASK, NO_ONE_OUT, builtOf, num, refsOf, tokNow, buildTxt, uploadOf } from "@/lib/atlas"
+import { ACC, Atlas, HOME_ONLY, IDEAS, HOME_OR_OFFICE, JUMPS, JUMP_MENUS, NONE_ASK, NO_ONE_OUT, builtOf, nextOf, nextText, num, refsOf, tokNow, buildTxt, uploadOf, whereOf, type Client } from "@/lib/atlas"
+import { OPS_JUMPS, OPS_MENUS, Ops, openOf, opsNext, opsWhere } from "@/lib/ops"
 import { MOTION } from "@/lib/motion"
 import { cn } from "@/lib/utils"
 
@@ -75,11 +82,46 @@ function useAtlas() {
   return atlas
 }
 
+/** Ready answers to a question of the conversation, one click away: no list of companies, nobody to leave out, or where the letters go. */
+function answersOf(c: Client, act: (action: string) => void) {
+  if (c.phase !== "chat" || c.think || c.perm) return undefined
+  if (c.q === 2) return [{ label: "I have no list", onClick: () => act("nofile") }]
+  if (c.q === 4) return [{ label: NO_ONE_OUT.replace(/\.$/, ""), onClick: () => act("answer:" + NO_ONE_OUT) }]
+  if (c.q === 5) return [HOME_OR_OFFICE, HOME_ONLY].map((text) => ({ label: text.replace(/\.$/, ""), onClick: () => act("answer:" + text) }))
+  return undefined
+}
+
+const CLIENT_NAMES = Object.fromEntries(JUMPS) as Record<string, string>
+const OPS_NAMES = Object.fromEntries(OPS_JUMPS) as Record<string, string>
+
 export default function App() {
   const atlas = useAtlas()
   const st = atlas.st
   const c = st.c
   const act = (action: string) => atlas.act(action)
+
+  // The ops side, in Core: its own engine, and a second engine of the client side for its conversation.
+  const [side, setSide] = useState<Side>("client")
+  const chat = useAtlas()
+  const [, drawOps] = useReducer((n: number) => n + 1, 0)
+  const opsRef = useRef<Ops | null>(null)
+  // Also made again when the engine's code is replaced while the page is open, so an open page never runs an older engine.
+  if (!(opsRef.current instanceof Ops)) opsRef.current = new Ops({ draw: drawOps, toast: (title, description) => toast(title, description), toClient: () => setSide("client") }, chat, atlas)
+  const ops = opsRef.current
+  useEffect(() => () => ops.stop(), [ops])
+  const ost = ops.st
+  const oc = chat.st.c
+  const chatAct = (action: string) => chat.act(action)
+  // An action of the ops side; one that starts with "chat:" is the conversation's own.
+  // The first message is not the client's: it is the whole conversation, and ops' engine answers it.
+  // Until the client is confirmed nothing else is said: the answer is given on the card.
+  const oact = (action: string) => (action === "chat:send:c" && !oc.msgs.length ? ops.act("ask") : action.startsWith("chat:") ? chat.act(action.slice(5)) : ops.act(action))
+  const ohandoff = useHandoff(side === "ops" && ost.page === "new" && oc.msgs.length > 0)
+
+  const story: StripStory =
+    side === "client"
+      ? { menus: JUMP_MENUS, names: CLIENT_NAMES, where: whereOf(st), next: nextOf(st), text: (action) => nextText(st, action) }
+      : { menus: OPS_MENUS, names: OPS_NAMES, where: opsWhere(ops), next: opsNext(ops), text: (action) => (oc.msgs.length ? nextText(chat.st, action) : oc.comp || IDEAS[0].text) }
 
   const [theme, setTheme] = useState<"light" | "dark">("light")
   useEffect(() => {
@@ -97,7 +139,74 @@ export default function App() {
 
   return (
     <div className="flex h-dvh flex-col">
-      <PrototypeStrip st={st} onAct={act} onType={(field, value) => atlas.setComp(field, value)} />
+      <PrototypeStrip side={side} onSide={setSide} story={story} onAct={side === "client" ? act : oact} onType={(field, value) => (side === "client" ? atlas : chat).setComp(field, value)} />
+      {side === "ops" ? (
+        <div className="flex min-h-0 flex-1">
+          <CoreSidebar
+            collapsed={collapsed}
+            onToggle={() => setCollapsed((value) => !value)}
+            theme={theme}
+            onToggleTheme={() => setTheme((value) => (value === "light" ? "dark" : "light"))}
+            onAtlas={() => oact("list")}
+            onOther={() => oact("out")}
+          />
+          <main
+            className="bg-canvas flex min-h-0 min-w-0 flex-1"
+            onDragOver={(event) => event.preventDefault()}
+            onDrop={(event) => {
+              event.preventDefault()
+              const file = event.dataTransfer.files[0]
+              if (file && ost.page === "new") chat.dropFile(file.name)
+            }}
+          >
+            {ost.page === "list" ? (
+              <OpsList st={ost} onAct={oact} />
+            ) : ost.page === "aud" && openOf(ost) ? (
+              <OpsAudience st={ost} onAct={oact} onSearch={(value) => ops.setSearch(value)} />
+            ) : (
+              <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+                {/* Where the conversation is in Core. Whose audience it is is said when it is delivered. */}
+                <div className="shrink-0 px-10 pt-8 max-[900px]:px-4 max-[900px]:pt-4">
+                  <Crumbs items={[["Atlas B2B", () => oact("list")], ["New audience"]]} />
+                </div>
+                {!oc.msgs.length || !ohandoff.shown ? (
+                  <Start
+                    title="Which audience do you want to build?"
+                    lede="Describe who to reach. You review the plan and the costs before anything runs."
+                    leaving={ohandoff.leaving}
+                    value={oc.comp}
+                    file={oc.file}
+                    onRemoveFile={() => chatAct("rmfile")}
+                    onAttach={(name) => chat.dropFile(name)}
+                    onChange={(value) => chat.setComp("c", value)}
+                    onSend={() => oact("chat:send:c")}
+                    onIdea={(text) => chatAct("fill:" + text)}
+                  />
+                ) : (
+                  <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col", ohandoff.fresh && "fade-in")}>
+                    <Thread msgs={oc.msgs} think={oc.think} className="px-[max(1.5rem,calc(50%-360px))] pt-8 max-[760px]:px-4">
+                      {oc.perm && <OpsGoCard st={chat.st} cap={ops.cap} onChat={chatAct} onAct={oact} />}
+                    </Thread>
+                    <div className="mx-auto w-full max-w-[768px] shrink-0 px-6 pb-6 max-[760px]:px-4 max-[760px]:pb-4">
+                      <Composer
+                        field="c"
+                        value={oc.comp}
+                        placeholder="Reply to Atlas…"
+                        file={oc.file}
+                        onRemoveFile={() => chatAct("rmfile")}
+                        onAttach={(name) => chat.dropFile(name)}
+                        suggestions={answersOf(oc, chatAct)}
+                        onChange={(value) => chat.setComp("c", value)}
+                        onSend={() => oact("chat:send:c")}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </main>
+        </div>
+      ) : (
       <div className="flex min-h-0 flex-1">
         <Sidebar
           collapsed={collapsed}
@@ -187,21 +296,7 @@ export default function App() {
                       onRemoveFile={() => act("rmfile")}
                       // A file can be attached at any moment: the button never leaves the field.
                       onAttach={(name) => atlas.dropFile(name)}
-                      suggestions={
-                        // Ready answers to a question, one click away: no list of companies, or where the letters go.
-                        c.phase !== "chat" || c.think || c.perm
-                          ? undefined
-                          : c.q === 2
-                            ? [{ label: "I have no list", onClick: () => act("nofile") }]
-                            : c.q === 4
-                              ? [{ label: NO_ONE_OUT.replace(/\.$/, ""), onClick: () => act("answer:" + NO_ONE_OUT) }]
-                              : c.q === 5
-                              ? [HOME_OR_OFFICE, HOME_ONLY].map((text) => ({
-                                  label: text.replace(/\.$/, ""),
-                                  onClick: () => act("answer:" + text),
-                                }))
-                              : undefined
-                      }
+                      suggestions={answersOf(c, act)}
                       onChange={(value) => atlas.setComp("c", value)}
                       onSend={() => act("send:c")}
                     />
@@ -212,7 +307,15 @@ export default function App() {
           </main>
         </div>
       </div>
-      <Dialogs st={st} onAct={act} />
+      )}
+      {side === "client" ? <Dialogs st={st} onAct={act} /> : (
+        <>
+          <OpsDialogs st={ost} onAct={oact} />
+          <AddClient st={ost} onAct={oact} />
+          <AddTokens st={ost} onAct={oact} />
+          <RemoveClient st={ost} onAct={oact} />
+        </>
+      )}
       <Toaster />
     </div>
   )
