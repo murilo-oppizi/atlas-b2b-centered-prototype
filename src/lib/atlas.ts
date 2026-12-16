@@ -166,7 +166,7 @@ export const ACC: { n: string; tok: number; own?: boolean }[] = [
 ]
 
 export function accountLabel(i: number) {
-  return ACC[i].n + (ACC[i].own ? " · our own account" : " - USA")
+  return ACC[i].n + (ACC[i].own ? " · our own account" : " · USA")
 }
 
 /* ---------- messages ---------- */
@@ -197,7 +197,7 @@ const TALK: { pre: string; file?: string; say: Msg | null; got: number }[] = [
   },
   {
     pre: "Directors and above.",
-    say: A("Noted. Do you have a list of target accounts? Drop it here, as a CSV or as names. No list? Tell me the kind of companies and I find them."),
+    say: A("Noted. Do you have a list of target accounts? Drop it here, as a CSV or as names. No list? Tell me the kind of companies and I'll find them."),
     got: 2,
   },
   {
@@ -212,7 +212,7 @@ const TALK: { pre: string; file?: string; say: Msg | null; got: number }[] = [
   {
     pre: "Acme Holdings, yes. Blue Harbor Bank.",
     // A question of its own: who the client already has. They name an audience with "@", or nobody.
-    say: A("All 50 companies are recognized. Is there anyone I should leave out? Name an audience you already have with @ and I skip its people."),
+    say: A("All 50 companies are recognized. Is there anyone I should leave out? Name an audience you already have with @ and I'll skip its people."),
     got: 4,
   },
   // What Atlas says next depends on the answer: see `settled`.
@@ -394,31 +394,8 @@ export function fresh(): State {
  *  people and matching their homes are two phases of the one wait, shown in the Build card. */
 export const STEPS = ["Plan", "Build", "Your audience"]
 
-/** A row of the plan: its label, its value ("…" while not known), and a quieter note after the value. */
-export type PlanRow = [label: string, value: string, note?: string]
-
 /** The levels the plan searches for. */
 export const levelsOf = (c: Client) => (c.wider ? "Senior manager, " : "") + SC[c.sc].lvl
-
-export function clientPlan(c: Client): PlanRow[] {
-  const g = c.got
-  const wait = (known: boolean, value: string, note?: string): [string, string?] => (known ? [value, note] : ["…"])
-  return [
-    // With the list just read, two of its names are still to be confirmed: the row says so, since
-    // that is what Atlas is asking about, and becomes "50 companies" with the answer.
-    g === 3
-      ? ["Companies", "48 of 50 recognized", "2 names to confirm"]
-      : ["Companies", ...wait(g > 2, c.none ? "50 found" : "50 companies", c.none ? "Software, 200 to 2,000 people" : "target-accounts-q1.csv")],
-    ["People", ...wait(g > 0, "Marketing, brand, communications, growth")],
-    ["Level", ...wait(g > 1, levelsOf(c))],
-    ["Country", ...wait(g > 0, "United States")],
-    ...(c.excl ? [["Left out", "People in " + c.excl] as PlanRow] : []),
-    // The plan is what Atlas searches for: who, where, and where their letters go. How many people
-    // that is expected to give, and what it costs, are on the card that asks for the go.
-    // The last thing Atlas asks, so the last row to be filled.
-    ["Letters", ...wait(g > 4, c.mode === "home" ? "Home address only" : "Home address first", c.mode === "home" ? "Otherwise no letter" : "Otherwise the office")],
-  ]
-}
 
 /* ---------- building: progress of the search and of the matching ---------- */
 
@@ -445,48 +422,8 @@ export function order(sc: ScenarioKey): Cell[] {
   return (ORD[s.n] = a)
 }
 
-/* ---------- the matching grid: how many people a square stands for ---------- */
-
-/** The grid never has more squares than this: 40 columns by 16 rows. */
-export const GRID = 640
-export const GRID_COLS = 40
-/** How long the squares take to sort themselves when the matching ends, before the audience shows. */
+/** How long "Preparing your audience" is held once everyone is checked, before the audience shows. */
 export const SORT_MS = 3400
-
-/**
- * People per square: 1 while everyone fits in the grid, then the next round number that makes
- * them fit (2, 5, 10, 20, 50, 100, ...). 612 people: 1. 2,000: 5. 5,000: 10. 20,000: 50. 50,000: 100.
- */
-export function perSquare(n: number) {
-  for (let m = 1; ; m *= 10) for (const s of [1, 2, 5]) if (n <= GRID * s * m) return s * m
-}
-
-/**
- * The squares of the grid, in the order they are checked. With one person per square they are the
- * people themselves. When a square stands for several, each answer gets its share of the squares
- * (rounded so that they add up, and never zero for an answer that someone has), mixed in a fixed
- * order.
- */
-export function squaresOf(cells: Cell[]): { per: number; kinds: Cell[] } {
-  const per = perSquare(cells.length)
-  if (per === 1) return { per, kinds: cells }
-  const total = Math.ceil(cells.length / per)
-  const keys: Cell[] = ["h", "o", "x"]
-  const exact = keys.map((k) => cells.filter((c) => c === k).length / per)
-  const got = exact.map((e) => (e > 0 ? Math.max(1, Math.floor(e)) : 0))
-  // Hand out what rounding left over to the largest remainders; take back from the largest group if the minimums overshot.
-  const byRest = keys.map((_, i) => i).sort((a, b) => (exact[b] % 1) - (exact[a] % 1))
-  for (let i = 0; got.reduce((a, b) => a + b, 0) < total; i++) got[byRest[i % 3]]++
-  while (got.reduce((a, b) => a + b, 0) > total) got[got.indexOf(Math.max(...got))]--
-  const kinds: Cell[] = keys.flatMap((k, i) => Array<Cell>(got[i]).fill(k))
-  let x = 11
-  for (let i = kinds.length - 1; i > 0; i--) {
-    x = (Math.imul(x, 1664525) + 1013904223) | 0
-    const j = (x >>> 0) % (i + 1)
-    ;[kinds[i], kinds[j]] = [kinds[j], kinds[i]]
-  }
-  return { per, kinds }
-}
 
 /** p from 0 to 1: the first 30% finds the people, the rest matches them. */
 /** The build that matched few people to a home: how many at home, and how many with no address at all. */
@@ -596,9 +533,6 @@ export function num(n: number) {
 
 const COMM = { n: 74, home: 25 }
 
-export function lvlOf(t: string): "c" | "v" | "d" {
-  return /^(CMO)/.test(t) ? "c" : /^VP/.test(t) ? "v" : "d"
-}
 const isComm = (p: Person) => /Communications/.test(p.t)
 
 /** Under this share of people matched to a home, the match is low and the client is told. */
@@ -791,7 +725,7 @@ function audSay(u: Audience, t: string) {
   const q = counts(u)
   // With homes only, the people matched at their office get no letter either.
   const split = u.mode === "home" ? q.home + " get the letter at home, " + (q.off + q.out) + " get none" : q.home + " at home, " + q.off + " at the office, " + q.out + " without a letter"
-  u.dock.push(A(m + q.n + " people: " + split + ". No token used."))
+  u.dock.push(A(m + q.n + " people: " + split + ". No tokens used."))
 }
 
 export const OLD: [string, number, string][] = [
@@ -1377,7 +1311,7 @@ export class Atlas {
           )
       }
       if (c.prog >= 1 && !c.sort) {
-        // Everyone is checked: the squares sort themselves by answer, and then the audience shows.
+        // Everyone is checked: "Preparing your audience" is held a moment, and then the audience shows.
         c.sort = true
         const st = this.st
         this.later(SORT_MS, () => {
@@ -1609,7 +1543,7 @@ export class Atlas {
     if (a === "send") return this.send(v as "c" | "d")
     if (a === "deny") {
       c.perm = false
-      c.msgs.push({ k: "done", no: true, text: "Cancelled · no tokens charged" })
+      c.msgs.push({ k: "done", no: true, text: "Cancelled · no tokens used" })
       return this.think(c, () => {
         c.msgs.push(A("Nothing started. What should I change?"))
         c.comp = c.sc === "full" ? "Only VPs and C-level." : "Directors and above, as before."
@@ -1678,7 +1612,7 @@ export class Atlas {
       // toast. The card is as it was, so the same button is the way to try again; the next go works.
       if (c.err === "start") {
         c.err = null
-        return this.host.toast("The build could not start", "No tokens were used. Try again in a moment.", true)
+        return this.host.toast("The build could not start", "No tokens used. Try again in a moment.", true)
       }
       c.err = null
       started(st)
@@ -1746,7 +1680,7 @@ export class Atlas {
     if (a === "add" && u.add?.state === "ask") {
       if (v !== "go") {
         u.add = undefined
-        u.dock.push({ k: "done", no: true, text: "Cancelled · no tokens charged" })
+        u.dock.push({ k: "done", no: true, text: "Cancelled · no tokens used" })
         return this.think(u, () => void u.dock.push(A("Nothing added. What should I change?")))
       }
       u.add = { state: "run" }

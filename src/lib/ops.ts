@@ -436,7 +436,6 @@ export function freshOps(): OpsState {
   return { page: "list", ltab: "audiences", run: null, past: oldRuns(), at: null, modal: null, pre: null, preOrg: null, row: null, from: false }
 }
 
-/** The whole provider spend of a run, in dollars: the pilot's figure for 612 people, in proportion. */
 /** The audience that is open: one built before, or the one of the conversation. */
 export const openOf = (st: OpsState) => (st.at !== null ? (st.past[st.at] ?? null) : st.run)
 
@@ -446,6 +445,7 @@ const progR = (r: Run) => (r.fix ? { co: r.fix.cos, found: r.fix.n, done: r.fix.
 /** How many companies were searched for it. */
 export const cosOf = (r: Run) => r.fix?.cos ?? 50
 
+/** The whole provider spend of a run, in dollars: the pilot's figure for 612 people, in proportion. */
 export const totalSpend = (r: Run) => (23.87 * scOf(r).n) / 612
 export const spend = (r: Run) => (totalSpend(r) * progR(r).done) / scOf(r).n
 export const money = (n: number) => "$" + n.toFixed(2)
@@ -537,8 +537,8 @@ export const OPS_MENUS: { name: string; groups: { label: string; items: OpsJump[
 const FIRST = "Dana Whitfield"
 
 /**
- * What Core holds on each client, shown when Atlas asks whose audience it is: enough to tell two
- * clients with like names apart before anything is built or charged.
+ * What Core holds on each client, shown when an audience is delivered: enough to tell two
+ * clients with like names apart before anything is charged.
  */
 export const CLIENTS: { id: string; /** The team of the client the audience is built for. */ team: string; country: string; owner: string; last: string }[] = [
   { id: "ORG-10482", team: "Brand marketing", country: "United States", owner: "Priya Nair", last: "None yet" },
@@ -570,9 +570,6 @@ export const ALL_TEAMS = "All teams"
 
 /** Those of them still to add. */
 export const candidates = () => CANDIDATES.filter((x) => !ACC.some((a) => a.n === x.n))
-
-/** The client a message names, as its place in ACC; -1 when it names none. */
-
 
 /** The file of target companies that goes with the message. */
 export const FILE = "target-companies.csv · 50 rows"
@@ -652,8 +649,8 @@ export class Ops {
   }
 
   /**
-   * The message of the conversation: who the client wants. The client is the one picked before
-   * the conversation, so Atlas goes straight to work: each step is marked, then comes the plan.
+   * The message of the conversation: who the audience is for. No client is picked yet (that comes
+   * at delivery), so Atlas goes straight to work: each step is marked, then comes the plan.
    */
   private ask(text: string, file: string | null, now = false) {
     // The plan and its limit are the client's own, as they stand at the end of the client's conversation.
@@ -997,6 +994,7 @@ export class Ops {
       return draw()
     }
     if (a === "deliver") {
+      if (r?.self) return
       st.pre = st.preOrg = null
       st.modal = "deliver"
       return draw()
@@ -1056,7 +1054,8 @@ export function opsWhere(ops: Ops): OpsJump {
   if (st.page === "list") return st.ltab === "clients" ? "olist" : "oauds"
   if (st.page === "new" || !r) return !c.msgs.length ? "ostart" : "ogo"
   if (st.modal === "deliver") return "odeliver"
-  if (st.modal) return "osrc"
+  // Rename and Delete are not steps of the walk-through: the strip stays on the page under them.
+  if (st.modal && st.modal !== "rename" && st.modal !== "delete") return "osrc"
   if (r.ask) return "ocap"
   if (r.prog < 1) return "olog"
   if (r.delivered) return "odel"
@@ -1069,6 +1068,7 @@ export function opsNext(ops: Ops): [string, string] | null {
   const r = openOf(st)
   if (st.modal === "add") return ["addClient", "Add the client"]
   if (st.modal === "deliver") return st.pre === null && !st.preOrg ? ["pre:0", "Pick " + ACC[0].n] : ["delivered", "Deliver"]
+  if (st.modal === "rename" || st.modal === "delete") return ["close", "Cancel"]
   if (st.modal) return ["close", "Close the source"]
   if (st.page === "list") return st.ltab === "clients" ? ["ltab:audiences", "See the audiences"] : r ? ["open", "Open the audience"] : ["new", "Build new audience"]
   if (st.page === "new" || !r) {
@@ -1083,6 +1083,8 @@ export function opsNext(ops: Ops): [string, string] | null {
   if (r.prog < 1) return r.paused ? ["pause", "Resume"] : ["skip", "Skip the wait"]
   if (r.delivered) return ["seeClient", "See it as the client"]
   if (r.tab !== "people") return ["tab:people", "See the people"]
-  if (!r.sel) return ["sel:" + FIRST, "Open a person"]
+  if (!r.sel) return ["sel:" + (peopleOf(r)[0] ?? sampleOf(r)[0]).n, "Open a person"]
+  // An audience a client built is theirs already: there is nothing to deliver, and the walk-through ends here.
+  if (r.self) return ["restart", "Start again"]
   return ["deliver", "Deliver the audience"]
 }

@@ -18,7 +18,7 @@ export function Combobox({
   empty = "Nothing found.",
   "aria-label": ariaLabel,
 }: {
-  /** The label of the first few, listed before anything is searched. */
+  /** The value of the option picked, or null. */
   value: string | null
   onValueChange: (value: string) => void
   options: ComboOption[]

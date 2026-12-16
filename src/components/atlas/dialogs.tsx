@@ -31,7 +31,7 @@ function CampaignDialog({ st, onAct }: { st: State; onAct: (action: string) => v
   const q = counts(a)
   const rows: [string, React.ReactNode][] = [
     ["Audience", a.name],
-    ["Recipients", num(letters(a)) + (a.mode === "home" ? ", all at home" : ": " + q.home + " at home, " + q.off + " at the office")],
+    ["Recipients", num(letters(a)) + (a.mode === "home" ? ", all at home" : ": " + num(q.home) + " at home, " + num(q.off) + " at the office")],
     ["Addresses", "hidden; the printer receives them directly"],
   ]
   if (ACC[st.acc].own)
@@ -306,7 +306,7 @@ function LimitForm({ st, onAct }: { st: State; onAct: (action: string) => void }
       <div className="flex flex-col gap-1.5">
         <DialogTitle className="text-lg leading-7 font-medium">Add to the spending limit</DialogTitle>
         <DialogDescription className="text-muted-foreground text-sm text-pretty">
-          The search used all {num(q.found)} tokens of the limit you set. {50 - q.co} of your 50 companies are not searched yet.
+          The search used all {num(q.found)} tokens of the limit you set. {50 - q.co} of your 50 companies have not been searched yet.
         </DialogDescription>
       </div>
       <div className="flex flex-col gap-3 rounded-lg border p-4">

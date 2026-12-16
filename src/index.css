@@ -97,7 +97,7 @@
      exit      it gathers speed and is gone: what leaves.
 
    Off the scale on purpose, each for a stated reason, and nothing else:
-     - what loops while Atlas works (spinner, shimmer, glow, "Thinking..."): not transitions;
+     - what loops while Atlas works (spinner, shimmer, glow, "Thinking…"): not transitions;
      - words being written: 45ms a word in the conversation, 120ms in the plan, whose fade (0.9s)
        is set by that cadence;
      - the first count of a figure (1.5s) and the plan's highlight (3.2s): made to be read;
@@ -282,7 +282,7 @@
   animation: word-in var(--motion-slow) var(--motion-ease-enter) both;
 }
 
-/* "Thinking...": a slow blink. */
+/* "Thinking…": a slow blink. */
 @keyframes think-blink {
   0%,
   100% {

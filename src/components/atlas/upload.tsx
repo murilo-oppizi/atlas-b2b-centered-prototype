@@ -216,7 +216,7 @@ export function UploadPage({ u, onAct }: { u: Upload; onAct: (action: string) =>
             <TH>Address 2</TH>
             <TH>City</TH>
             <TH>State</TH>
-            <TH>Zip Code</TH>
+            <TH>ZIP code</TH>
           </TR>
         </THead>
         <TBody>

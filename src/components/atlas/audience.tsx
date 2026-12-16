@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { Composer, Thread } from "@/components/atlas/chat"
 import { Item } from "@/components/atlas/go-card"
 import { Num, still } from "@/components/atlas/num"
+import { GOOD_MATCH } from "@/components/atlas/plan"
 import { Badge } from "@/components/ui/badge"
 import { Button, LinkButton } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -367,7 +368,7 @@ export function AudiencePage({
           <div className="grid shrink-0 grid-cols-4 gap-3 max-sm:grid-cols-2">
             <Stat value={k.n} label="People" />
             <Stat value={a.part?.co ?? 50} label="Companies" />
-            <Stat value={Math.round((100 * k.home) / k.n)} suffix="%" label="Home match rate" good={k.home / k.n >= 0.3 ? "Good" : undefined} />
+            <Stat value={Math.round((100 * k.home) / k.n)} suffix="%" label="Home match rate" good={k.home / k.n >= GOOD_MATCH ? "Good" : undefined} />
             {/* How many letters this audience makes: everyone with an address, as the client answered Atlas. The choice is not made on this page. */}
             <Stat value={letters(a)} label="Letters to send" />
           </div>

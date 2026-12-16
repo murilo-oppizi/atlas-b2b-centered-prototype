@@ -174,7 +174,7 @@ export function Thread({
   closing?: Msg[]
   /** What closes the thread, under everything else: the card of the step the build is on. */
   after?: React.ReactNode
-  /** Atlas is working: true for "Thinking...", or the step it is on, shown as a marker with a spinner. */
+  /** Atlas is working: true for "Thinking…", or the step it is on, shown as a marker with a spinner. */
   think: boolean | string
   /** What follows the last message: the card that asks for the go. */
   children?: React.ReactNode
@@ -293,7 +293,7 @@ export function Thread({
           {children}
         </div>
       )}
-      {think === true && <p className="think-blink text-muted-foreground shrink-0 text-sm">Thinking...</p>}
+      {think === true && <p className="think-blink text-muted-foreground shrink-0 text-sm">Thinking…</p>}
       {tail && !asking && children}
       {after}
       {/* Atlas's last word on the result, under the card and right over the field, 24px apart as any two rows are. */}

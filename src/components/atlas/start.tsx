@@ -55,10 +55,7 @@ export function Start({
   audiences,
   title = "Who do you want to reach?",
   lede,
-  ideas = IDEAS,
 }: {
-  /** The examples under the field. */
-  ideas?: typeof IDEAS
   /** The question of the screen, and the line under it: Oppizi's own people are asked about a team. */
   title?: string
   lede?: string
@@ -158,7 +155,7 @@ export function Start({
         </div>
 
         <div className="mt-4 grid grid-cols-3 gap-2 text-left max-sm:grid-cols-1">
-          {ideas.map((idea) => {
+          {IDEAS.map((idea) => {
             const Icon = ICONS[idea.icon]
             return (
               <button

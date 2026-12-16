@@ -29,7 +29,7 @@ function rowsOf(st: OpsState): Row[] {
 /** Oppizi's own account is not a client: it is left out of what ops sees and picks from. */
 const clientCount = () => ACC.filter((a) => !a.own).length
 
-/** The clients Atlas B2B is enabled for: who they are, what they have left to spend, and what was built for them. An audience starts from a client's row. */
+/** The clients Atlas B2B is enabled for: who they are, what they have left to spend, and what was built for them. */
 function Clients({ rows, onAct }: { rows: Row[]; onAct: (action: string) => void }) {
   const [q, setQ] = useState("")
   const query = q.trim().toLowerCase()
@@ -210,7 +210,7 @@ function Audiences({ rows, onAct }: { rows: Row[]; onAct: (action: string) => vo
 
 /**
  * Atlas B2B in Core, in two tabs: the clients it is enabled for, and the audiences built for
- * them. A new audience starts from the page's button, or from a client's row, for that client.
+ * them. A new audience starts from the page's button.
  */
 export function OpsList({ st, onAct }: { st: OpsState; onAct: (action: string) => void }) {
   const rows = rowsOf(st)

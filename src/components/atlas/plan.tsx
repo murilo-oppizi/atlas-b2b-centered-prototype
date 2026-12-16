@@ -489,7 +489,7 @@ export function SidePanel({
             )
           }
           notice={
-            // Out of tokens with companies still to search: the two ways on, in the card that is waiting.
+            // What the build waits for: nobody found, or a pause and the two ways on, in the card that is waiting.
             none ? (
               <div className="fade-rise flex items-center gap-4 rounded-lg border p-4">
                 <span className="bg-muted text-muted-foreground flex size-9 shrink-0 items-center justify-center rounded-md">
@@ -497,7 +497,7 @@ export function SidePanel({
                 </span>
                 <div className="flex min-w-0 flex-col gap-0.5">
                   <p className="text-sm font-medium">Nobody found</p>
-                  <p className="text-muted-foreground text-xs text-pretty">No tokens were used.</p>
+                  <p className="text-muted-foreground text-xs text-pretty">No tokens used.</p>
                 </div>
               </div>
             ) : c.pause && (
@@ -515,7 +515,7 @@ export function SidePanel({
                   <p className="text-sm font-medium">{c.pause === "error" ? "The search was interrupted" : c.pause === "limit" ? "Spending limit reached" : "You are out of tokens"}</p>
                   <p className="text-muted-foreground text-xs text-pretty">
                     {c.pause === "error" && "Something went wrong on our side. "}
-                    {50 - q.co} of your 50 companies are not searched yet.
+                    {50 - q.co} of your 50 companies have not been searched yet.
                   </p>
                 </div>
                 <div className="ml-auto flex gap-2">

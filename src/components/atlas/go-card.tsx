@@ -148,11 +148,8 @@ export function PlanPanels({
   own,
   balance,
   onAct,
-  payer,
   cost,
 }: {
-  /** In Core, the team whose tokens pay: the cost panel names it, since Oppizi has a cost of its own. */
-  payer?: string
   /** In Core, where the cost is Oppizi's own: the panel shown in place of the token cost. */
   cost?: React.ReactNode
   c: Client
@@ -211,7 +208,7 @@ export function PlanPanels({
         </Panel>
       ) : (
       <Panel
-        label={payer ? "Cost to " + payer : "Estimated cost"}
+        label="Estimated cost"
         value={"~" + num(est)}
         unit="tokens"
         // The balance does not cover the estimate: said on the line of the label.
@@ -226,7 +223,7 @@ export function PlanPanels({
       >
         <div className="flex min-w-0 flex-col gap-3 border-t pt-3">
           <ul className="flex min-w-0 flex-col gap-3">
-            <Item icon={<IconCoins />} title="1 token per person found" note={payer ? "From their balance of " + num(balance) + " tokens" : "Address matching included" + (own ? " · at cost (our own account)" : "")} />
+            <Item icon={<IconCoins />} title="1 token per person found" note={"Address matching included" + (own ? " · at cost (our own account)" : "")} />
           </ul>
           {/*
             The estimate is a guess; this is the most the build can take. The search waits when it gets there.
@@ -238,7 +235,6 @@ export function PlanPanels({
             min={onAct ? range.min : Math.min(lim, range.min)}
             max={onAct ? range.max : Math.max(lim, range.max)}
             onChange={onAct && ((v) => onAct("lim:" + v))}
-            note={payer ? "The build stops if it reaches " + num(lim) + " tokens." : undefined}
           />
         </div>
       </Panel>
@@ -250,13 +246,12 @@ export function PlanPanels({
 /**
  * The final go, at the end of the conversation. It is everything the client agrees to, in one
  * place, in two panels side by side: the estimate with three items under it (the companies, the
- * people, where the letters go), and the cost and the balance after, with a bar that is today's balance, filled with what
- * is left once this build is taken from it. The cost is once more on the button, where the client commits to it. The audience is here
- * although the Plan panel has it too: the go is given on this card, so what is built must be
- * read on it. The estimate and the cost are only here; the Plan panel has neither.
+ * people, where the letters go), and the cost with the spending limit under it. The limit is once
+ * more on the button, where the client commits to it. The Plan step shows the same panels again
+ * once the build has started.
  *
  * With fewer tokens than the estimate the card is the same, and the build is still offered: the
- * cost panel says how far the balance goes in place of the limit, and buying tokens is the first
+ * cost panel adds a badge with the balance, the limit stays, and buying tokens is the first
  * button. A build started so waits when the tokens run out, as any build does.
  */
 export function GoCard({ st, onAct }: { st: State; onAct: (action: string) => void }) {

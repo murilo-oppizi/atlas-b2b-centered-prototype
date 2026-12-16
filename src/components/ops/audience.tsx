@@ -463,7 +463,7 @@ export function OpsAudience({ st, onAct, onSearch }: { st: OpsState; onAct: (act
   )
 }
 
-/** The two dialogs of the ops side: one answer of one source, as it was read, and the delivery. */
+/** The dialogs of an audience: one answer of one source, as it was read, the delivery, renaming and deleting. */
 export function OpsDialogs({ st, onAct }: { st: OpsState; onAct: (action: string) => void }) {
   const r = openOf(st)
   const src = st.modal && typeof st.modal === "object" ? sourceOf(...st.modal.src) : null

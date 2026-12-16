@@ -127,7 +127,7 @@ export function CoreSidebar({
         <div className="shrink-0 px-3 pt-3">
           <button type="button" onClick={onOther} className="focus-ring bg-outline-bg border-input text-muted-foreground hover:bg-accent/60 flex h-9 w-full items-center gap-2 rounded-md border px-[11px] text-left text-sm transition-colors">
             <IconSearch className="size-4 shrink-0" />
-            Search...
+            Search…
           </button>
         </div>
       )}

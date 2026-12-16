@@ -114,7 +114,7 @@ export default function App() {
   const chatAct = (action: string) => chat.act(action)
   // An action of the ops side; one that starts with "chat:" is the conversation's own.
   // The first message is not the client's: it is the whole conversation, and ops' engine answers it.
-  // Until the client is confirmed nothing else is said: the answer is given on the card.
+  // That first message plays the whole conversation at once; no client is picked until delivery.
   const oact = (action: string) => (action === "chat:send:c" && !oc.msgs.length ? ops.act("ask") : action.startsWith("chat:") ? chat.act(action.slice(5)) : ops.act(action))
   const ohandoff = useHandoff(side === "ops" && ost.page === "new" && oc.msgs.length > 0)
 

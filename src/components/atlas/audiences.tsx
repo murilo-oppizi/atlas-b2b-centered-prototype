@@ -152,6 +152,7 @@ export function AudiencesPage({ st, onAct }: { st: State; onAct: (action: string
                 <Input
                   className="w-60"
                   leading={<IconSearch />}
+                  aria-label="Search your audiences"
                   placeholder="Search your audiences"
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
