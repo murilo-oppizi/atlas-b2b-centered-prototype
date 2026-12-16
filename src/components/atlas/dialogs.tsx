@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table"
 import { cn } from "@/lib/utils"
-import { ACC, DENSE_MIN, counts, denseOf, denseSplit, denseTitle, letters, num, progOf, raiseRange, segName, tokNow, type State } from "@/lib/atlas"
+import { DENSE_MIN, counts, denseOf, denseSplit, denseTitle, num, progOf, raiseRange, segName, tokNow, type State } from "@/lib/atlas"
 
 /** Where an existing Oppizi page would open: a dashed box that says so. */
 function Placeholder({ title, children }: { title: string; children: React.ReactNode }) {
@@ -28,24 +28,10 @@ function CampaignDialog({ st, onAct }: { st: State; onAct: (action: string) => v
   const a = st.au
   const open = st.modal === "camp2" && !!a
   if (!a) return null
-  const q = counts(a)
-  const rows: [string, React.ReactNode][] = [
-    ["Audience", a.name],
-    ["Recipients", num(letters(a)) + (a.mode === "home" ? ", all at home" : ": " + num(q.home) + " at home, " + num(q.off) + " at the office")],
-    ["Addresses", "hidden; the printer receives them directly"],
-  ]
-  if (ACC[st.acc].own)
-    rows.push([
-      "Invoice",
-      <>
-        <span className="font-medium">none: our own account</span> (to build in the Campaign Builder)
-      </>,
-    ])
   return (
     <Dialog modal="trap-focus" open={open} onOpenChange={(next) => !next && onAct("close")}>
       <DialogContent className="w-[540px]">
         <DialogTitle className="pr-10 text-lg leading-7 font-medium">Create a campaign with this audience</DialogTitle>
-        <DetailRows rows={rows} />
         <Placeholder title="Prototype: the Campaign Builder opens here.">
           It is the existing page, with this audience already selected.
         </Placeholder>
