@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button, LinkButton } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
+import { Empty } from "@/components/ui/empty"
 import { Pagination } from "@/components/ui/pagination"
 import { Input } from "@/components/ui/input"
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu"
@@ -512,9 +513,12 @@ export function AudiencePage({
             {edit.rows.map((p) => {
               const on = !!a.pick[p.n]
               return (
-                <TR key={p.n} selected={on} className={edit.motion(p.n)}>
+                // A click anywhere on the row ticks it, as its checkbox does: a row has nothing else to click.
+                <TR key={p.n} selected={on} className={edit.motion(p.n)} onClick={() => onAct("pick:" + p.n)}>
                   <TD className="w-10 pr-0">
-                    <Checkbox checked={on} onCheckedChange={() => onAct("pick:" + p.n)} aria-label={"Select " + p.n} />
+                    <span className="flex" onClick={(event) => event.stopPropagation()}>
+                      <Checkbox checked={on} onCheckedChange={() => onAct("pick:" + p.n)} aria-label={"Select " + p.n} />
+                    </span>
                   </TD>
                   <TD className="text-foreground font-medium whitespace-nowrap">{p.n}</TD>
                   <TD>{p.t}</TD>
@@ -527,20 +531,38 @@ export function AudiencePage({
               )
             })}
             {!shown && (
-              <TR>
-                <TD colSpan={6}>Nobody here.</TD>
+              <TR still>
+                <TD colSpan={6} className="py-8">
+                  {a.q ? (
+                    <Empty
+                      icon={<IconSearch />}
+                      title="No people found"
+                      description={<>No one matches “{a.q}”. Check the spelling, or search by company.</>}
+                      action={<Button variant="outline" onClick={() => onSearch("")}>Clear search</Button>}
+                    />
+                  ) : (
+                    <Empty
+                      icon={<IconUsers />}
+                      title="No people here"
+                      description="No one in this audience is in this group."
+                      action={<Button variant="outline" onClick={() => onAct("lvl:all")}>Show everyone</Button>}
+                    />
+                  )}
+                </TD>
               </TR>
             )}
           </TBody>
         </Table>
 
-        {/* Under the table: which rows are shown on the left, the pages on the right. */}
+        {/* Under the table: which rows are shown on the left, the pages on the right. Nothing, with nobody shown and nothing to undo. */}
+        {(!!shown || !!a.undo) && (
         <div className="flex min-h-8 shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          {/* With nobody shown the table says so: no count here, only the undo if there is one. */}
           <p className="text-muted-foreground text-sm tabular-nums">
-            Showing {shown ? from + 1 + "–" + (from + shown) : 0} of <Num value={filtered ? list.length : k.n} />
+            {!!shown && <>Showing {from + 1 + "–" + (from + shown)} of <Num value={filtered ? list.length : k.n} /></>}
             {a.undo && (
               <>
-                {" · "}
+                {!!shown && " · "}
                 <LinkButton onClick={() => onAct("undo")}>Undo the last change</LinkButton>
               </>
             )}
@@ -548,6 +570,7 @@ export function AudiencePage({
           {/* Nothing to page through when everyone fits on one page. */}
           {pages > 1 && <Pagination page={page} count={pages} onPage={(p) => onAct("goto:" + p)} />}
         </div>
+        )}
         </Card>
       </div>
 

@@ -4,7 +4,7 @@ import { Avatar } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Select } from "@/components/ui/select"
 import { Tooltip } from "@/components/ui/tooltip"
-import { ACC, accountLabel } from "@/lib/atlas"
+import { ACC, CLIENT_USER, accountLabel } from "@/lib/atlas"
 
 /** A small US flag beside the account's name, as in JP's prototype. */
 function Flag() {
@@ -92,7 +92,8 @@ export function Header({
             {theme === "dark" ? <IconSun /> : <IconMoon />}
           </Button>
         </Tooltip>
-        <Avatar initials="AM" label="Your account" />
+        {/* The person signed in, as the audiences they make are signed: Jamie Rivera. */}
+        <Avatar initials={CLIENT_USER.split(" ").map((w) => w[0]).join("")} label="Your account" />
       </div>
     </header>
   )
