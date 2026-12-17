@@ -111,7 +111,7 @@ export function PrototypeStrip({
     onAct(action)
   }
   return (
-    <div
+    <div data-testid="prototype-strip"
       data-theme="dark"
       className="bg-background text-foreground relative z-[55] flex min-h-12 shrink-0 flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2 text-sm"
     >

@@ -128,7 +128,7 @@ function Side({
     library's Card: they belong to what is under them and are not left above it.
   */
   const card = (
-    <section key={view} className={cn("blur-in", mode === "inline" && "bg-card rounded-xl border shadow-sm")}>
+    <section data-testid="build-card" key={view} className={cn("blur-in", mode === "inline" && "bg-card rounded-xl border shadow-sm")}>
       <header className={cn("flex items-start gap-2 border-b", mode === "inline" ? "px-5 py-4" : "px-6 py-4")}>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <PanelTitle>{title}</PanelTitle>
@@ -155,7 +155,7 @@ function Side({
   }
   return (
     // Beside the conversation, only while it is asked for. On a narrow window it lies over the page.
-    <aside data-plan-panel className="fade-in bg-background quiet-scrollbar w-[400px] shrink-0 overflow-y-auto border-l max-[1000px]:absolute max-[1000px]:inset-y-0 max-[1000px]:right-0 max-[1000px]:z-20 max-[1000px]:w-[min(400px,100%)] max-[1000px]:shadow-lg">
+    <aside data-testid="plan-panel" data-plan-panel className="fade-in bg-background quiet-scrollbar w-[400px] shrink-0 overflow-y-auto border-l max-[1000px]:absolute max-[1000px]:inset-y-0 max-[1000px]:right-0 max-[1000px]:z-20 max-[1000px]:w-[min(400px,100%)] max-[1000px]:shadow-lg">
       {card}
     </aside>
   )

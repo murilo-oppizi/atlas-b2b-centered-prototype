@@ -24,7 +24,7 @@ export function OpsGoCard({ st, cap, onChat, onAct }: { st: State; /** The budge
   // that stops at the cap has found only its share of the people, and charges that many tokens.
   const tokens = cap >= est ? people : Math.round((people * cap) / est)
   return (
-    <section className="fade-rise bg-card shrink-0 rounded-xl border shadow-sm">
+    <section data-testid="ops-go-card" className="fade-rise bg-card shrink-0 rounded-xl border shadow-sm">
       <header className="flex flex-col gap-0.5 border-b px-5 py-4">
         <h3 className="text-base font-medium">Build this audience?</h3>
         <p className="text-muted-foreground text-sm">The run pauses at your budget cap, and asks you.</p>

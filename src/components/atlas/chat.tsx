@@ -259,7 +259,7 @@ export function Thread({
   }, [])
 
   return (
-    <div
+    <div data-testid="chat-thread"
       ref={box}
       onScroll={(event) => {
         const el = event.currentTarget
@@ -412,7 +412,7 @@ export function Composer({
   const input = useRef<HTMLInputElement>(null)
   const named = namedIn(value, audiences)
   return (
-    <div className="flex w-full shrink-0 flex-col items-start gap-3">
+    <div data-testid="composer" className="flex w-full shrink-0 flex-col items-start gap-3">
       {(extra || suggestions?.length) && (
         // The room for the last message's time is the thread's own: 32px under it, whatever comes next.
         <div className="flex w-full flex-wrap items-center gap-2">

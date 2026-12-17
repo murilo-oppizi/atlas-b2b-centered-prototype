@@ -159,6 +159,7 @@ export default function App() {
             onOther={() => oact("out")}
           />
           <main
+            data-testid="ops-main"
             className="bg-canvas flex min-h-0 min-w-0 flex-1"
             onDragOver={(event) => event.preventDefault()}
             onDrop={(event) => {
@@ -232,6 +233,7 @@ export default function App() {
             onAct={act}
           />
           <main
+            data-testid="main"
             // While the client is asked whether to stop, the search waits, and so does everything that shows it moving.
             className={cn("bg-canvas flex min-h-0 flex-1", st.modal === "stop" && "[&_*]:[animation-play-state:paused]!")}
             // The list of accounts can be dropped on the conversation.

@@ -105,7 +105,7 @@ export function AudiencesPage({ st, onAct }: { st: State; onAct: (action: string
   const campaign = (ids: string[]) => onAct(ids.length === 1 && ourAct(ids[0]) === "page:aud" ? "camp" : "out")
 
   return (
-    <div className="quiet-scrollbar min-w-0 flex-1 overflow-y-auto p-10 max-[760px]:p-4">
+    <div data-testid="audiences-page" className="quiet-scrollbar min-w-0 flex-1 overflow-y-auto p-10 max-[760px]:p-4">
       <div className="flex flex-col gap-8">
         <div className="flex flex-col gap-2">
           <h1 className="text-[32px] leading-10 font-semibold tracking-tight">Audiences</h1>

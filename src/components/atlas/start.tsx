@@ -79,7 +79,7 @@ export function Start({
   const area = useRef<HTMLTextAreaElement>(null)
   const named = namedIn(value, audiences)
   return (
-    <div className="bg-canvas quiet-scrollbar flex min-w-0 flex-1 flex-col items-center overflow-y-auto px-6 pt-12 pb-[9vh]">
+    <div data-testid="start-page" className="bg-canvas quiet-scrollbar flex min-w-0 flex-1 flex-col items-center overflow-y-auto px-6 pt-12 pb-[9vh]">
       <div className={cn("m-auto w-full max-w-[640px] text-center", leaving && "start-leave")}>
         <Mark />
         {/* The client's first audience is free: a small badge over the question says so, until it is built. */}

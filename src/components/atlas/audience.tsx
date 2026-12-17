@@ -235,7 +235,7 @@ export function AudiencePage({
   const edit = useEdit(list.slice(from, from + shown), a.view + "/" + a.comm + "/" + Object.keys(a.rm).length + "/" + (a.add?.state === "done"), column)
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 max-[760px]:flex-col max-[760px]:overflow-y-auto">
+    <div data-testid="audience-page" className="flex min-h-0 min-w-0 flex-1 max-[760px]:flex-col max-[760px]:overflow-y-auto">
       <div
         ref={column}
         className={cn(

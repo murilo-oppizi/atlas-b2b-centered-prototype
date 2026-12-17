@@ -113,7 +113,7 @@ export function CoreSidebar({
     </Tooltip>
   )
   return (
-    <aside className={cn("bg-card flex h-full shrink-0 flex-col shadow-[inset_-1px_0_0_0_var(--ds-interaction-border)] transition-[width] duration-slow ease-enter", collapsed ? "w-[60px]" : "w-[280px]")}>
+    <aside data-testid="core-sidebar" className={cn("bg-card flex h-full shrink-0 flex-col shadow-[inset_-1px_0_0_0_var(--ds-interaction-border)] transition-[width] duration-slow ease-enter", collapsed ? "w-[60px]" : "w-[280px]")}>
       <div className={cn("flex h-14 shrink-0 items-center border-b", collapsed ? "justify-center" : "justify-between pr-4 pl-5")}>
         {!collapsed && <Logo iconOnly={false} />}
         <Tooltip content={collapsed ? "Expand sidebar" : "Collapse sidebar"} side={collapsed ? "right" : "bottom"}>

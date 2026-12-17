@@ -51,7 +51,7 @@ export function Header({
   onAct: (action: string) => void
 }) {
   return (
-    <header className="bg-card flex h-[72px] shrink-0 items-center justify-end gap-4 px-4 shadow-[inset_0_-1px_0_0_var(--ds-interaction-border)]">
+    <header data-testid="header" className="bg-card flex h-[72px] shrink-0 items-center justify-end gap-4 px-4 shadow-[inset_0_-1px_0_0_var(--ds-interaction-border)]">
       <div className="w-[240px] max-[760px]:hidden">
         <Select
           size="sm"

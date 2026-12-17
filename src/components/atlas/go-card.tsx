@@ -261,7 +261,7 @@ export function GoCard({ st, onAct }: { st: State; onAct: (action: string) => vo
 
   return (
     // The same shell as the cards of the steps: a header over a line, 20px of padding, the actions under a line.
-    <section className="fade-rise bg-card shrink-0 rounded-xl border shadow-sm">
+    <section data-testid="go-card" className="fade-rise bg-card shrink-0 rounded-xl border shadow-sm">
       <header className="flex flex-col gap-0.5 border-b px-5 py-4">
         <h3 className="text-base font-medium">Build this audience?</h3>
       </header>

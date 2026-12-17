@@ -106,7 +106,7 @@ export function UploadPage({ u, onAct }: { u: Upload; onAct: (action: string) =>
   ]
 
   return (
-    <div className="quiet-scrollbar flex min-w-0 flex-1 flex-col gap-5 overflow-x-hidden overflow-y-auto p-10 max-[760px]:p-4">
+    <div data-testid="upload-page" className="quiet-scrollbar flex min-w-0 flex-1 flex-col gap-5 overflow-x-hidden overflow-y-auto p-10 max-[760px]:p-4">
       <div className="-mb-3 flex shrink-0">
         <button
           type="button"

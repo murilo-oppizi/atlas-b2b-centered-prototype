@@ -154,7 +154,7 @@ export function Sidebar({
   }
 
   return (
-    <aside
+    <aside data-testid="sidebar"
       className={cn(
         "bg-card flex h-full shrink-0 flex-col shadow-[inset_-1px_0_0_0_var(--ds-interaction-border)] transition-[width] duration-slow ease-enter",
         collapsed ? "w-[72px]" : "w-[280px]"
