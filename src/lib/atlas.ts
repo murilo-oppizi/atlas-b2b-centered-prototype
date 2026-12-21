@@ -889,8 +889,8 @@ export const JUMP_MENUS: { name: string; groups: { label: string; items: Jump[] 
       { label: "Result", items: ["empty"] },
     ],
   },
-  // An audience the client uploaded as a file: the page it has, before and after its addresses are verified.
-  { name: "File upload", groups: [{ label: "Audience page", items: ["csvnew", "csv"] }] },
+  // The common audience page: an audience the client uploaded as a file, before and after its addresses are verified.
+  { name: "Common audience page", groups: [{ label: "Steps", items: ["csvnew", "csv"] }] },
 ]
 
 export function whereOf(st: State): Jump {
